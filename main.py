@@ -10,7 +10,7 @@ class SupermarketPOSApp:
     def _init_(self, root: tk.Tk):
         self.root = root
         self.root.title("Supermarket POS System - Phase 1")
-        self.root.geometry("950x620")
+        self.root.geometry("980x650")
 
         self.storage = DataStorage("pos_data.json")
         self.products = self.storage.load_products()
@@ -27,4 +27,29 @@ class SupermarketPOSApp:
         self.inventory_tab = InventoryTab(self.notebook, self)
         self.reports_tab = ReportsTab(self.notebook, self)
 
-        self.notebook.add(self.sales_tab.frame, text
+        self.notebook.add(self.sales_tab.frame, text="Cashier & Cart")
+        self.notebook.add(self.inventory_tab.frame, text="Inventory Management")
+        self.notebook.add(self.reports_tab.frame, text="Sales Reports & Receipts")
+
+        self.status_bar = ttk.Label(
+            root,
+            text=f"Status: Ready | Products Loaded: {len(self.products)} | Tax Rate: 10%",
+            relief="sunken",
+            anchor="w",
+            padding=(10, 4),
+        )
+        self.status_bar.pack(fill="x", side="bottom")
+
+    def refresh_all_tabs(self):
+        self.inventory_tab.refresh_table()
+        self.sales_tab.refresh_products_dropdown()
+        self.reports_tab.refresh_reports()
+        self.status_bar.config(
+            text=f"Status: Synced | Products: {len(self.products)} | Completed Sales: {len(self.sales_history)}"
+        )
+
+
+if _name_ == "_main_":
+    root = tk.Tk()
+    app = SupermarketPOSApp(root)
+    root.mainloop()
