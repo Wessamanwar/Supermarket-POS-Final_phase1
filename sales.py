@@ -15,15 +15,16 @@ class SalesTab:
         top.pack(fill="x", pady=5)
 
         ttk.Label(top, text="Product:").grid(row=0, column=0, padx=5)
-        self.product_combo = ttk.Combobox(top, state="readonly", width=30)
+        self.product_combo = ttk.Combobox(top, state="readonly", width=28)
         self.product_combo.grid(row=0, column=1, padx=5)
 
         ttk.Label(top, text="Qty:").grid(row=0, column=2, padx=5)
         self.qty_var = tk.StringVar(value="1")
-        ttk.Entry(top, textvariable=self.qty_var, width=8).grid(row=0, column=3, padx=5)
+        ttk.Entry(top, textvariable=self.qty_var, width=6).grid(row=0, column=3, padx=5)
 
-        ttk.Button(top, text="Add to Cart", command=self.add_to_cart).grid(row=0, column=4, padx=5)
-        ttk.Button(top, text="Clear Cart", command=self.clear_cart).grid(row=0, column=5, padx=5)
+        ttk.Button(top, text="Add to Cart", command=self.add_to_cart).grid(row=0, column=4, padx=4)
+        ttk.Button(top, text="Remove Selected", command=self.remove_selected_item).grid(row=0, column=5, padx=4)
+        ttk.Button(top, text="Clear Cart", command=self.clear_cart).grid(row=0, column=6, padx=4)
 
         cols = ("name", "price", "qty", "subtotal")
         self.tree = ttk.Treeview(self.frame, columns=cols, show="headings", height=12)
@@ -72,6 +73,19 @@ class SalesTab:
             self.refresh_products_dropdown()
         except Exception as e:
             messagebox.showerror("Cart Error", str(e))
+
+    def remove_selected_item(self):
+        selected = self.tree.selection()
+        if not selected:
+            messagebox.showwarning("Selection Required", "Select an item in the cart to remove.")
+            return
+        item_name = self.tree.item(selected[0])["values"][0]
+        target = next((i for i in self.cart if i.product.name == item_name), None)
+        if target:
+            target.product.stock += target.quantity
+            self.cart.remove(target)
+            self.refresh_cart()
+            self.refresh_products_dropdown()
 
     def apply_discount(self):
         try:
