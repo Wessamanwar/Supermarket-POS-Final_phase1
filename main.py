@@ -7,7 +7,7 @@ from reports import ReportsTab
 
 
 class SupermarketPOSApp:
-    def _init_(self, root: tk.Tk):
+    def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("Supermarket POS System - Phase 1")
         self.root.geometry("980x650")
@@ -49,7 +49,7 @@ class SupermarketPOSApp:
         )
 
 
-if _name_ == "_main_":
+if __name__ == "__main__":
     root = tk.Tk()
     app = SupermarketPOSApp(root)
     root.mainloop()
