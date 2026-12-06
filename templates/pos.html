@@ -33,10 +33,92 @@
       {% endif %}
     {% endwith %}
 
-    <div class="card border-0 shadow-sm p-4">
-      <h4 class="fw-bold mb-1">Cashier Checkout Workspace</h4>
-      <p class="text-muted small mb-0">Signed in as <strong>{{ name }}</strong> ({{ role }}). Ready for cart & sales integration.</p>
+    <div class="row g-4">
+      <!-- سلة المشتريات -->
+      <div class="col-lg-7">
+        <div class="card border-0 shadow-sm p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h5 class="fw-bold mb-0">Current Checkout Cart</h5>
+              <small class="text-muted">Cashier: {{ name }}</small>
+            </div>
+            <span class="badge bg-secondary">{{ cart|length }} items</span>
+          </div>
+
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Item</th>
+                <th class="text-center">Qty</th>
+                <th class="text-end">Unit Price</th>
+                <th class="text-end">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in cart %}
+              <tr>
+                <td class="fw-medium">{{ item.name }}</td>
+                <td class="text-center">{{ item.qty }}</td>
+                <td class="text-end">{{ "%.2f"|format(item.price) }} EGP</td>
+                <td class="text-end fw-semibold">{{ "%.2f"|format(item.price * item.qty) }} EGP</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- كود الخصم وملخص الفاتورة -->
+      <div class="col-lg-5">
+        <div class="card border-0 shadow-sm p-4 mb-3">
+          <h6 class="fw-bold mb-3">Promo Code Discount</h6>
+
+          {% if applied_code %}
+            <div class="d-flex justify-content-between align-items-center bg-success-subtle border border-success-subtle rounded p-2 px-3 mb-2">
+              <span class="text-success fw-semibold small">Applied: {{ applied_code }}</span>
+              <form method="POST" action="{{ url_for('pos') }}" class="m-0">
+                <input type="hidden" name="action" value="remove_promo" />
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">Remove</button>
+              </form>
+            </div>
+          {% else %}
+            <form method="POST" action="{{ url_for('pos') }}" class="d-flex gap-2">
+              <input type="hidden" name="action" value="apply_promo" />
+              <input type="text" name="promo_code" class="form-control text-uppercase" placeholder="e.g. SAVE10" required />
+              <button type="submit" class="btn btn-dark px-3">Apply</button>
+            </form>
+          {% endif %}
+
+          <div class="mt-3">
+            <small class="text-muted d-block mb-1">Available Promo Codes:</small>
+            <div class="d-flex flex-wrap gap-1">
+              {% for code, info in promo_codes.items() %}
+                <span class="badge bg-light text-dark border" title="{{ info.description }}">{{ code }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <div class="card border-0 shadow-sm p-4">
+          <h6 class="fw-bold mb-3">Bill Summary</h6>
+          <div class="d-flex justify-content-between mb-2">
+            <span class="text-muted">Subtotal</span>
+            <span>{{ "%.2f"|format(subtotal) }} EGP</span>
+          </div>
+          <div class="d-flex justify-content-between mb-2 text-success">
+            <span>Promo Discount</span>
+            <span>- {{ "%.2f"|format(discount) }} EGP</span>
+          </div>
+          <hr />
+          <div class="d-flex justify-content-between fs-5 fw-bold">
+            <span>Final Total</span>
+            <span class="text-primary">{{ "%.2f"|format(final_total) }} EGP</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
