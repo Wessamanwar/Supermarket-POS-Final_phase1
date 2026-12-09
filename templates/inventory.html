@@ -81,13 +81,18 @@
     }
 
     .container {
-      max-width: 1120px;
+      max-width: 1200px;
       margin: 28px auto;
       padding: 0 20px;
     }
 
     .page-header {
-      margin-bottom: 20px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
     }
 
     .page-header h1 {
@@ -100,8 +105,18 @@
       font-size: 0.95rem;
     }
 
+    .alert-summary {
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fed7aa;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+
     .alerts {
-      margin-bottom: 20px;
+      margin-bottom: 18px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -145,7 +160,7 @@
       align-items: start;
     }
 
-    @media (max-width: 860px) {
+    @media (max-width: 900px) {
       .grid {
         grid-template-columns: 1fr;
       }
@@ -269,23 +284,53 @@
 
     th,
     td {
-      padding: 12px 14px;
+      padding: 11px 12px;
       text-align: left;
       border-bottom: 1px solid var(--border);
-      font-size: 0.92rem;
+      font-size: 0.88rem;
+      vertical-align: middle;
     }
 
     th {
       background: #f8fafc;
       color: #475569;
       font-weight: 700;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       text-transform: uppercase;
       letter-spacing: 0.4px;
     }
 
     tr:hover td {
       background: #f8fafc;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin-right: 4px;
+    }
+
+    .badge-ok {
+      background: var(--success-bg);
+      color: var(--success-text);
+    }
+
+    .badge-warn {
+      background: var(--warning-bg);
+      color: var(--warning-text);
+    }
+
+    .badge-danger {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    .badge-muted {
+      background: #f1f5f9;
+      color: #475569;
     }
 
     .actions-cell {
@@ -319,8 +364,13 @@
 
   <main class="container">
     <div class="page-header">
-      <h1>Inventory Management</h1>
-      <p>Add new items, edit existing product details, or remove products safely.</p>
+      <div>
+        <h1>Inventory Management</h1>
+        <p>Track product stock levels, expiry dates, and automated inventory alerts.</p>
+      </div>
+      <div class="alert-summary">
+        Active Alerts: {{ alert_count if alert_count is defined else 0 }}
+      </div>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -384,6 +434,16 @@
               />
             </div>
 
+            <div class="form-group">
+              <label for="edit-expiry">Expiry Date (YYYY-MM-DD)</label>
+              <input
+                id="edit-expiry"
+                type="date"
+                name="expiry_date"
+                value="{{ editing_product.expiry_date or '' }}"
+              />
+            </div>
+
             <div class="btn-row">
               <button type="submit" class="btn btn-primary">Save Changes</button>
               <a href="{{ url_for('inventory') }}" class="btn btn-secondary">Cancel</a>
@@ -438,6 +498,15 @@
               />
             </div>
 
+            <div class="form-group">
+              <label for="add-expiry">Expiry Date (YYYY-MM-DD)</label>
+              <input
+                id="add-expiry"
+                type="date"
+                name="expiry_date"
+              />
+            </div>
+
             <div class="btn-row">
               <button type="submit" class="btn btn-primary">Add Product</button>
             </div>
@@ -456,6 +525,8 @@
                 <th>Category</th>
                 <th>Price</th>
                 <th>Stock</th>
+                <th>Expiry</th>
+                <th>Alerts</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -468,6 +539,24 @@
                     <td>{{ product.category or 'General' }}</td>
                     <td>{{ "%.2f"|format(product.price|float) }}</td>
                     <td>{{ product.stock }}</td>
+                    <td>{{ product.expiry_date or '—' }}</td>
+                    <td>
+                      {% if product.stock_status == 'out_of_stock' %}
+                        <span class="badge badge-danger">Out of Stock</span>
+                      {% elif product.stock_status == 'low_stock' %}
+                        <span class="badge badge-warn">Low Stock</span>
+                      {% else %}
+                        <span class="badge badge-ok">Stock OK</span>
+                      {% endif %}
+
+                      {% if product.expiry_status == 'expired' %}
+                        <span class="badge badge-danger">Expired</span>
+                      {% elif product.expiry_status == 'expiring_soon' %}
+                        <span class="badge badge-warn">Expiring Soon</span>
+                      {% elif product.expiry_status == 'valid' %}
+                        <span class="badge badge-ok">Valid Expiry</span>
+                      {% endif %}
+                    </td>
                     <td>
                       <div class="actions-cell">
                         <a
@@ -490,7 +579,7 @@
                 {% endfor %}
               {% else %}
                 <tr>
-                  <td colspan="6" class="empty-state">No products found in inventory.</td>
+                  <td colspan="8" class="empty-state">No products found in inventory.</td>
                 </tr>
               {% endif %}
             </tbody>
