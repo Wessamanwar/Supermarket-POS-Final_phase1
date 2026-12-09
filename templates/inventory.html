@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory Management - Supermarket POS</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --border: #e2e8f0;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --danger-bg: #fee2e2;
+      --danger-text: #991b1b;
+      --warning-bg: #fef9c3;
+      --warning-text: #854d0e;
+      --info-bg: #e0f2fe;
+      --info-text: #075985;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .navbar {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .nav-links a {
+      color: #e2e8f0;
+      text-decoration: none;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      transition: background 0.2s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    .nav-links a.logout {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 28px auto;
+      padding: 0 20px;
+    }
+
+    .page-header {
+      margin-bottom: 20px;
+    }
+
+    .page-header h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+    }
+
+    .page-header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .alerts {
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-weight: 500;
+      border: 1px solid transparent;
+    }
+
+    .alert-success {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border-color: #bbf7d0;
+    }
+
+    .alert-danger {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border-color: #fecaca;
+    }
+
+    .alert-warning {
+      background: var(--warning-bg);
+      color: var(--warning-text);
+      border-color: #fef08a;
+    }
+
+    .alert-info {
+      background: var(--info-bg);
+      color: var(--info-text);
+      border-color: #bae6fd;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+
+    .card h2 {
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 15px;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.18s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .btn-secondary:hover {
+      background: #cbd5e1;
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 0.82rem;
+      border-radius: 7px;
+    }
+
+    .btn-edit {
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+
+    .btn-edit:hover {
+      background: #dbeafe;
+    }
+
+    .btn-delete {
+      background: #fef2f2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .btn-delete:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+
+    th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    tr:hover td {
+      background: #f8fafc;
+    }
+
+    .actions-cell {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .inline-form {
+      display: inline;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="brand">Supermarket POS</div>
+    <div class="nav-links">
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('inventory') }}" class="active">Inventory</a>
+      <a href="{{ url_for('pos') }}">POS Screen</a>
+      <a href="{{ url_for('logout') }}" class="logout">Logout</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="page-header">
+      <h1>Inventory Management</h1>
+      <p>Add new items, edit existing product details, or remove products safely.</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="alerts">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="grid">
+      <section class="card">
+        {% if editing_product %}
+          <h2>Edit Product #{{ editing_product.id }}</h2>
+          <form method="POST" action="{{ url_for('edit_product', product_id=editing_product.id) }}">
+            <div class="form-group">
+              <label for="edit-name">Product Name</label>
+              <input
+                id="edit-name"
+                type="text"
+                name="name"
+                value="{{ editing_product.name }}"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="edit-category">Category</label>
+              <input
+                id="edit-category"
+                type="text"
+                name="category"
+                value="{{ editing_product.category or 'General' }}"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="edit-price">Price</label>
+              <input
+                id="edit-price"
+                type="number"
+                step="0.01"
+                min="0.01"
+                name="price"
+                value="{{ editing_product.price }}"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="edit-stock">Stock Quantity</label>
+              <input
+                id="edit-stock"
+                type="number"
+                min="0"
+                name="stock"
+                value="{{ editing_product.stock }}"
+                required
+              />
+            </div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+              <a href="{{ url_for('inventory') }}" class="btn btn-secondary">Cancel</a>
+            </div>
+          </form>
+        {% else %}
+          <h2>Add New Product</h2>
+          <form method="POST" action="{{ url_for('inventory') }}">
+            <div class="form-group">
+              <label for="add-name">Product Name</label>
+              <input
+                id="add-name"
+                type="text"
+                name="name"
+                placeholder="e.g., Orange Juice"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="add-category">Category</label>
+              <input
+                id="add-category"
+                type="text"
+                name="category"
+                placeholder="e.g., Beverages"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="add-price">Price</label>
+              <input
+                id="add-price"
+                type="number"
+                step="0.01"
+                min="0.01"
+                name="price"
+                placeholder="0.00"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="add-stock">Stock Quantity</label>
+              <input
+                id="add-stock"
+                type="number"
+                min="0"
+                name="stock"
+                placeholder="0"
+                required
+              />
+            </div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Add Product</button>
+            </div>
+          </form>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2>Products List</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if products %}
+                {% for product in products %}
+                  <tr>
+                    <td>{{ product.id }}</td>
+                    <td><strong>{{ product.name }}</strong></td>
+                    <td>{{ product.category or 'General' }}</td>
+                    <td>{{ "%.2f"|format(product.price|float) }}</td>
+                    <td>{{ product.stock }}</td>
+                    <td>
+                      <div class="actions-cell">
+                        <a
+                          href="{{ url_for('edit_product', product_id=product.id) }}"
+                          class="btn btn-sm btn-edit"
+                        >
+                          Edit
+                        </a>
+                        <form
+                          method="POST"
+                          action="{{ url_for('delete_product', product_id=product.id) }}"
+                          class="inline-form"
+                          onsubmit="return confirm('Delete {{ product.name }}?');"
+                        >
+                          <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="6" class="empty-state">No products found in inventory.</td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
