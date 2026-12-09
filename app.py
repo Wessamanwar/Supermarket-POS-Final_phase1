@@ -1,5 +1,6 @@
 import json
 import os
+from datetime import datetime
 from functools import wraps
 from flask import (
     Flask,
@@ -16,6 +17,8 @@ app.secret_key = os.environ.get("SECRET_KEY", "supermarket-pos-secret-key")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PRODUCTS_FILE = os.path.join(BASE_DIR, "products.json")
+LOW_STOCK_THRESHOLD = 5
+EXPIRING_SOON_DAYS = 7
 
 USERS = {
     "admin": {"password": "123", "role": "admin", "name": "Store Manager"},
@@ -37,9 +40,30 @@ SAMPLE_CART = [
 def load_products():
     if not os.path.exists(PRODUCTS_FILE):
         default_products = [
-            {"id": 1, "name": "Milk", "price": 25.0, "stock": 20, "category": "Dairy"},
-            {"id": 2, "name": "Bread", "price": 10.0, "stock": 35, "category": "Bakery"},
-            {"id": 3, "name": "Eggs", "price": 60.0, "stock": 15, "category": "Dairy"},
+            {
+                "id": 1,
+                "name": "Milk",
+                "price": 25.0,
+                "stock": 20,
+                "category": "Dairy",
+                "expiry_date": "2026-12-20",
+            },
+            {
+                "id": 2,
+                "name": "Bread",
+                "price": 10.0,
+                "stock": 4,
+                "category": "Bakery",
+                "expiry_date": "2026-12-12",
+            },
+            {
+                "id": 3,
+                "name": "Eggs",
+                "price": 60.0,
+                "stock": 0,
+                "category": "Dairy",
+                "expiry_date": "2026-12-01",
+            },
         ]
         save_products(default_products)
         return default_products
@@ -61,6 +85,56 @@ def find_product_index(products, product_id):
         if str(item.get("id")) == str(product_id):
             return idx
     return -1
+
+
+def parse_expiry_date(date_str):
+    if not date_str:
+        return None
+    cleaned = str(date_str).strip()
+    if not cleaned:
+        return None
+    try:
+        return datetime.strptime(cleaned, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def evaluate_product_alerts(product, reference_date=None):
+    today = reference_date or datetime.now().date()
+    stock = int(product.get("stock", 0))
+    expiry_raw = str(product.get("expiry_date") or "").strip()
+    expiry_dt = parse_expiry_date(expiry_raw)
+
+    if stock <= 0:
+        stock_status = "out_of_stock"
+    elif stock <= LOW_STOCK_THRESHOLD:
+        stock_status = "low_stock"
+    else:
+        stock_status = "ok"
+
+    if not expiry_raw:
+        expiry_status = "no_expiry"
+    elif expiry_dt is None:
+        expiry_status = "invalid_date"
+    else:
+        days_left = (expiry_dt - today).days
+        if days_left < 0:
+            expiry_status = "expired"
+        elif days_left <= EXPIRING_SOON_DAYS:
+            expiry_status = "expiring_soon"
+        else:
+            expiry_status = "valid"
+
+    has_alert = (stock_status in ("out_of_stock", "low_stock")) or (
+        expiry_status in ("expired", "expiring_soon")
+    )
+
+    enriched = dict(product)
+    enriched["expiry_date"] = expiry_raw
+    enriched["stock_status"] = stock_status
+    enriched["expiry_status"] = expiry_status
+    enriched["has_alert"] = has_alert
+    return enriched
 
 
 def login_required(view_func):
@@ -190,13 +264,14 @@ def pos():
 @app.route("/inventory", methods=["GET", "POST"])
 @role_required("admin")
 def inventory():
-    products = load_products()
+    raw_products = load_products()
 
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         category = request.form.get("category", "General").strip() or "General"
         price_raw = request.form.get("price", "").strip()
         stock_raw = request.form.get("stock", "").strip()
+        expiry_raw = request.form.get("expiry_date", "").strip()
 
         if not name:
             flash("Product name is required.", "danger")
@@ -217,87 +292,137 @@ def inventory():
             flash("Stock cannot be negative.", "danger")
             return redirect(url_for("inventory"))
 
-        next_id = max([int(p.get("id", 0)) for p in products] + [0]) + 1
+        if expiry_raw and parse_expiry_date(expiry_raw) is None:
+            flash("Expiry date must be in YYYY-MM-DD format.", "danger")
+            return redirect(url_for("inventory"))
+
+        next_id = max([int(p.get("id", 0)) for p in raw_products] + [0]) + 1
         new_product = {
             "id": next_id,
             "name": name,
             "price": round(price, 2),
             "stock": stock,
             "category": category,
+            "expiry_date": expiry_raw,
         }
-        products.append(new_product)
-        save_products(products)
+        raw_products.append(new_product)
+        save_products(raw_products)
         flash(f"Product '{name}' added successfully.", "success")
         return redirect(url_for("inventory"))
 
-    return render_template("inventory.html", products=products, editing_product=None)
+    enriched_products = [evaluate_product_alerts(p) for p in raw_products]
+    alert_count = sum(1 for p in enriched_products if p["has_alert"])
+    return render_template(
+        "inventory.html",
+        products=enriched_products,
+        editing_product=None,
+        alert_count=alert_count,
+    )
 
 
 @app.route("/inventory/edit/<int:product_id>", methods=["GET", "POST"])
 @role_required("admin")
 def edit_product(product_id):
-    products = load_products()
-    idx = find_product_index(products, product_id)
+    raw_products = load_products()
+    idx = find_product_index(raw_products, product_id)
 
     if idx == -1:
         flash("Product not found.", "danger")
         return redirect(url_for("inventory"))
 
-    product = products[idx]
+    product = raw_products[idx]
+    enriched_products = [evaluate_product_alerts(p) for p in raw_products]
+    alert_count = sum(1 for p in enriched_products if p["has_alert"])
 
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         category = request.form.get("category", product.get("category", "General")).strip() or "General"
         price_raw = request.form.get("price", "").strip()
         stock_raw = request.form.get("stock", "").strip()
+        expiry_raw = request.form.get("expiry_date", "").strip()
 
         if not name:
             flash("Product name cannot be empty.", "danger")
-            return render_template("inventory.html", products=products, editing_product=product)
+            return render_template(
+                "inventory.html",
+                products=enriched_products,
+                editing_product=product,
+                alert_count=alert_count,
+            )
 
         try:
             price = float(price_raw)
             stock = int(stock_raw)
         except ValueError:
             flash("Invalid price or stock value.", "danger")
-            return render_template("inventory.html", products=products, editing_product=product)
+            return render_template(
+                "inventory.html",
+                products=enriched_products,
+                editing_product=product,
+                alert_count=alert_count,
+            )
 
         if price <= 0:
             flash("Price must be greater than zero.", "danger")
-            return render_template("inventory.html", products=products, editing_product=product)
+            return render_template(
+                "inventory.html",
+                products=enriched_products,
+                editing_product=product,
+                alert_count=alert_count,
+            )
 
         if stock < 0:
             flash("Stock quantity cannot be negative.", "danger")
-            return render_template("inventory.html", products=products, editing_product=product)
+            return render_template(
+                "inventory.html",
+                products=enriched_products,
+                editing_product=product,
+                alert_count=alert_count,
+            )
 
-        products[idx] = {
+        if expiry_raw and parse_expiry_date(expiry_raw) is None:
+            flash("Expiry date must be in YYYY-MM-DD format.", "danger")
+            return render_template(
+                "inventory.html",
+                products=enriched_products,
+                editing_product=product,
+                alert_count=alert_count,
+            )
+
+        raw_products[idx] = {
             **product,
             "id": product["id"],
             "name": name,
             "price": round(price, 2),
             "stock": stock,
             "category": category,
+            "expiry_date": expiry_raw,
         }
-        save_products(products)
+        save_products(raw_products)
         flash(f"Product '{name}' updated successfully.", "success")
         return redirect(url_for("inventory"))
 
-    return render_template("inventory.html", products=products, editing_product=product)
+    return render_template(
+        "inventory.html",
+        products=enriched_products,
+        editing_product=product,
+        alert_count=alert_count,
+    )
 
 
 @app.route("/inventory/delete/<int:product_id>", methods=["POST"])
 @role_required("admin")
 def delete_product(product_id):
-    products = load_products()
-    idx = find_product_index(products, product_id)
+    raw_products = load_products()
+    idx = find_product_index(raw_products, product_id)
 
     if idx == -1:
         flash("Product not found or already deleted.", "warning")
         return redirect(url_for("inventory"))
 
-    deleted_name = products[idx].get("name", "Product")
-    products.pop(idx)
-    save_products(products)
+    deleted_name = raw_products[idx].get("name", "Product")
+    raw_products.pop(idx)
+    save_products(raw_products)
     flash(f"Product '{deleted_name}' deleted successfully.", "success")
     return redirect(url_for("inventory"))
 
