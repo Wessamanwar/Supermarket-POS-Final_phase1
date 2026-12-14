@@ -15,6 +15,8 @@
       --primary-dark: #0284c7;
       --accent: #10b981;
       --accent-dark: #059669;
+      --amber: #f59e0b;
+      --amber-dark: #d97706;
       --danger: #ef4444;
       --danger-dark: #dc2626;
       --warning-bg: #fef3c7;
@@ -174,7 +176,7 @@
 
     .pos-layout {
       display: grid;
-      grid-template-columns: 1.45fr 1fr;
+      grid-template-columns: 1.4fr 1fr;
       gap: 24px;
       align-items: start;
     }
@@ -201,6 +203,8 @@
       padding-bottom: 14px;
       margin-bottom: 18px;
       border-bottom: 1px solid var(--border);
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .panel-header h2 {
@@ -288,6 +292,15 @@
 
     .btn-success:hover {
       background: var(--accent-dark);
+    }
+
+    .btn-amber {
+      background: var(--amber);
+      color: #fff;
+    }
+
+    .btn-amber:hover {
+      background: var(--amber-dark);
     }
 
     .btn-danger {
@@ -424,6 +437,34 @@
       border: 1px solid #fde68a;
     }
 
+    .held-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .held-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .held-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .held-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
     .empty-cart {
       text-align: center;
       padding: 26px;
@@ -451,7 +492,7 @@
     <div class="hero-bar">
       <div>
         <h1>Point of Sale &amp; Cart Controls</h1>
-        <p>Adjust item quantities, apply promo codes, and compute customer change quickly.</p>
+        <p>Adjust item quantities, hold/resume customer carts, and calculate change quickly.</p>
       </div>
     </div>
 
@@ -466,39 +507,77 @@
     {% endwith %}
 
     <div class="pos-layout">
-      <section class="panel">
-        <div class="panel-header">
-          <h2>Available Products</h2>
-          <span class="product-meta">{{ products|length }} items</span>
-        </div>
+      <div>
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Available Products</h2>
+            <span class="product-meta">{{ products|length }} items</span>
+          </div>
 
-        <div class="catalog-grid">
-          {% for product in products %}
-            <div class="product-tile">
-              <div>
-                <div class="product-name">{{ product.name }}</div>
-                <div class="product-meta">
-                  {{ product.category or 'General' }} &bull; Stock: {{ product.stock }}
+          <div class="catalog-grid">
+            {% for product in products %}
+              <div class="product-tile">
+                <div>
+                  <div class="product-name">{{ product.name }}</div>
+                  <div class="product-meta">
+                    {{ product.category or 'General' }} &bull; Stock: {{ product.stock }}
+                  </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <span class="product-price">{{ "%.2f"|format(product.price|float) }}</span>
+                  <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
+                    <input type="hidden" name="action" value="add_item" />
+                    <input type="hidden" name="product_id" value="{{ product.id }}" />
+                    <button
+                      type="submit"
+                      class="btn btn-sm btn-primary"
+                      {% if (product.stock|int) <= 0 %}disabled{% endif %}
+                    >
+                      + Add
+                    </button>
+                  </form>
                 </div>
               </div>
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <span class="product-price">{{ "%.2f"|format(product.price|float) }}</span>
-                <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
-                  <input type="hidden" name="action" value="add_item" />
-                  <input type="hidden" name="product_id" value="{{ product.id }}" />
-                  <button
-                    type="submit"
-                    class="btn btn-sm btn-primary"
-                    {% if (product.stock|int) <= 0 %}disabled{% endif %}
-                  >
-                    + Add
-                  </button>
-                </form>
-              </div>
+            {% endfor %}
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Held Carts Queue</h2>
+            <span class="product-meta">{{ held_carts|length }} on hold</span>
+          </div>
+
+          {% if held_carts %}
+            <div class="held-list" id="held-carts-list">
+              {% for hcart in held_carts %}
+                <div class="held-card">
+                  <div>
+                    <div class="held-title">{{ hcart.label }}</div>
+                    <div class="held-sub">
+                      {{ hcart.item_count | default(0) }} lines &bull; Total: {{ "%.2f"|format(hcart.total|float) }} &bull; {{ hcart.held_at }}
+                    </div>
+                  </div>
+                  <div style="display:flex; gap:8px; align-items:center;">
+                    <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
+                      <input type="hidden" name="action" value="resume_cart" />
+                      <input type="hidden" name="hold_id" value="{{ hcart.id }}" />
+                      <button type="submit" class="btn btn-sm btn-success">Resume</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
+                      <input type="hidden" name="action" value="delete_held_cart" />
+                      <input type="hidden" name="hold_id" value="{{ hcart.id }}" />
+                      <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                    </form>
+                  </div>
+                </div>
+              {% endfor %}
             </div>
-          {% endfor %}
-        </div>
-      </section>
+          {% else %}
+            <p class="empty-cart">No customer carts are currently on hold.</p>
+          {% endif %}
+        </section>
+      </div>
 
       <div>
         <section class="panel">
@@ -564,6 +643,19 @@
               </tbody>
             </table>
           </div>
+
+          {% if cart %}
+            <form method="POST" action="{{ url_for('pos') }}" class="form-inline">
+              <input type="hidden" name="action" value="hold_cart" />
+              <input
+                type="text"
+                name="hold_label"
+                class="input-control"
+                placeholder="Hold label (e.g. Customer A)"
+              />
+              <button type="submit" class="btn btn-md btn-amber">Hold Cart</button>
+            </form>
+          {% endif %}
 
           <form method="POST" action="{{ url_for('pos') }}" class="form-inline">
             <input type="hidden" name="action" value="promo" />

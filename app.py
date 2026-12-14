@@ -256,7 +256,11 @@ def pos():
     products = load_products()
     if "cart" not in session:
         session["cart"] = [dict(item) for item in SAMPLE_CART]
+    if "held_carts" not in session:
+        session["held_carts"] = []
+
     cart = session.get("cart", [])
+    held_carts = session.get("held_carts", [])
     applied_code = session.get("promo_code")
     cash_received_raw = session.get("cash_received", "")
 
@@ -343,10 +347,69 @@ def pos():
             session["cart"] = []
             session.pop("promo_code", None)
             session.pop("cash_received", None)
-            cart = []
-            applied_code = None
-            cash_received_raw = ""
             flash("Cart cleared.", "info")
+
+        elif action == "hold_cart":
+            if not cart:
+                flash("Cannot hold an empty cart.", "warning")
+            else:
+                label = request.form.get("hold_label", "").strip()
+                if not label:
+                    label = f"Held Cart #{len(held_carts) + 1}"
+                sub_val, _, tot_val, _ = calculate_cart_totals(cart, applied_code)
+                held_entry = {
+                    "id": len(held_carts) + 1 if not held_carts else max(h["id"] for h in held_carts) + 1,
+                    "label": label,
+                    "items": [dict(item) for item in cart],
+                    "promo_code": applied_code,
+                    "subtotal": sub_val,
+                    "total": tot_val,
+                    "held_at": datetime.now().strftime("%H:%M:%S"),
+                }
+                held_carts.append(held_entry)
+                session["held_carts"] = held_carts
+                session["cart"] = []
+                session.pop("promo_code", None)
+                session.pop("cash_received", None)
+                flash(f"Cart '{label}' placed on hold.", "success")
+
+        elif action == "resume_cart":
+            hold_id = request.form.get("hold_id")
+            found_idx = next((i for i, h in enumerate(held_carts) if str(h["id"]) == str(hold_id)), -1)
+            if found_idx == -1:
+                flash("Held cart not found.", "danger")
+            else:
+                if cart:
+                    sub_val, _, tot_val, _ = calculate_cart_totals(cart, applied_code)
+                    held_carts.append(
+                        {
+                            "id": max([h["id"] for h in held_carts] + [0]) + 1,
+                            "label": f"Auto-Held #{len(held_carts) + 1}",
+                            "items": [dict(item) for item in cart],
+                            "promo_code": applied_code,
+                            "subtotal": sub_val,
+                            "total": tot_val,
+                            "held_at": datetime.now().strftime("%H:%M:%S"),
+                        }
+                    )
+                    found_idx = next((i for i, h in enumerate(held_carts) if str(h["id"]) == str(hold_id)), -1)
+
+                resumed = held_carts.pop(found_idx)
+                session["held_carts"] = held_carts
+                session["cart"] = [dict(item) for item in resumed.get("items", [])]
+                if resumed.get("promo_code"):
+                    session["promo_code"] = resumed["promo_code"]
+                else:
+                    session.pop("promo_code", None)
+                session.pop("cash_received", None)
+                flash(f"Resumed '{resumed['label']}'.", "success")
+
+        elif action == "delete_held_cart":
+            hold_id = request.form.get("hold_id")
+            updated_held = [h for h in held_carts if str(h["id"]) != str(hold_id)]
+            if len(updated_held) < len(held_carts):
+                session["held_carts"] = updated_held
+                flash("Held cart removed.", "info")
 
         elif action == "calculate_change":
             cash_input = request.form.get("cash_received", "").strip()
@@ -395,6 +458,7 @@ def pos():
         "pos.html",
         products=products,
         cart=cart,
+        held_carts=held_carts,
         subtotal=subtotal,
         discount=discount,
         total=total,
