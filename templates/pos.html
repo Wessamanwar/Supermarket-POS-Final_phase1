@@ -3,122 +3,630 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>POS Terminal — Supermarket POS</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-</head>
-<body class="bg-light">
-  <nav class="navbar navbar-dark bg-dark px-4 py-3">
-    <span class="navbar-brand fw-bold">
-      Supermarket POS
-      <span class="badge {% if role == 'admin' %}bg-primary{% else %}bg-success{% endif %} ms-2 text-uppercase">{{ role }}</span>
-    </span>
-    <div class="d-flex align-items-center gap-3">
-      <span class="text-light small">{{ name }}</span>
-      {% if role == 'admin' %}
-        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>
-      {% endif %}
-      <a href="{{ url_for('logout') }}" class="btn btn-danger btn-sm">Logout</a>
-    </div>
-  </nav>
+  <title>POS Checkout & Cart - Supermarket POS</title>
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0ea5e9;
+      --primary-dark: #0284c7;
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --danger: #ef4444;
+      --danger-dark: #dc2626;
+      --warning-bg: #fef3c7;
+      --warning-text: #92400e;
+      --success-bg: #d1fae5;
+      --success-text: #065f46;
+      --info-bg: #e0f2fe;
+      --info-text: #075985;
+      --border: #e2e8f0;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+    }
 
-  <div class="container py-4">
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #fff;
+      padding: 15px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 7px 11px;
+      border-radius: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      color: #e2e8f0;
+      text-decoration: none;
+      padding: 8px 15px;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+
+    .nav-link:hover,
+    .nav-link.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    .nav-link.logout {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .nav-link.logout:hover {
+      background: var(--danger-dark);
+    }
+
+    .page-wrap {
+      max-width: 1320px;
+      margin: 28px auto;
+      padding: 0 22px 40px;
+    }
+
+    .hero-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .hero-bar h1 {
+      font-size: 1.7rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .hero-bar p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .flash-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .flash-msg {
+      padding: 12px 16px;
+      border-radius: 11px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      border: 1px solid transparent;
+    }
+
+    .flash-success {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border-color: #a7f3d0;
+    }
+
+    .flash-danger {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fecaca;
+    }
+
+    .flash-warning {
+      background: var(--warning-bg);
+      color: var(--warning-text);
+      border-color: #fde68a;
+    }
+
+    .flash-info {
+      background: var(--info-bg);
+      color: var(--info-text);
+      border-color: #bae6fd;
+    }
+
+    .pos-layout {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .pos-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+      margin-bottom: 22px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-header h2 {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 14px;
+    }
+
+    .product-tile {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .product-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+    }
+
+    .product-name {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .product-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .product-price {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: 9px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-decoration: none;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+    }
+
+    .btn-md {
+      padding: 9px 15px;
+      font-size: 0.9rem;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn-success {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-success:hover {
+      background: var(--accent-dark);
+    }
+
+    .btn-danger {
+      background: #fef2f2;
+      color: var(--danger-dark);
+      border: 1px solid #fecaca;
+    }
+
+    .btn-danger:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .btn-ghost {
+      background: #f1f5f9;
+      color: #334155;
+    }
+
+    .btn-ghost:hover {
+      background: #e2e8f0;
+    }
+
+    .cart-table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      padding: 11px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+      vertical-align: middle;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      background: var(--surface-alt);
+    }
+
+    .qty-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .qty-badge {
+      min-width: 28px;
+      text-align: center;
+      font-weight: 700;
+      padding: 3px 7px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+
+    .inline-form {
+      display: inline;
+    }
+
+    .summary-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 16px;
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.94rem;
+    }
+
+    .summary-row.total-row {
+      font-size: 1.2rem;
+      font-weight: 800;
+      padding-top: 10px;
+      border-top: 1px dashed #cbd5e1;
+      color: #0f172a;
+    }
+
+    .form-inline {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .input-control {
+      flex: 1;
+      min-width: 150px;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 0.92rem;
+    }
+
+    .input-control:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16);
+    }
+
+    .change-box {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+    }
+
+    .change-ok {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid #a7f3d0;
+    }
+
+    .change-warn {
+      background: var(--warning-bg);
+      color: var(--warning-text);
+      border: 1px solid #fde68a;
+    }
+
+    .empty-cart {
+      text-align: center;
+      padding: 26px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-box">
+      <div class="brand-badge">POS</div>
+      <div class="brand-title">Supermarket Checkout Terminal</div>
+    </div>
+    <nav class="nav-group">
+      {% if session.get('role') == 'admin' %}
+        <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+        <a href="{{ url_for('inventory') }}" class="nav-link">Inventory</a>
+      {% endif %}
+      <a href="{{ url_for('pos') }}" class="nav-link active">POS Terminal</a>
+      <a href="{{ url_for('logout') }}" class="nav-link logout">Logout</a>
+    </nav>
+  </header>
+
+  <main class="page-wrap">
+    <div class="hero-bar">
+      <div>
+        <h1>Point of Sale &amp; Cart Controls</h1>
+        <p>Adjust item quantities, apply promo codes, and compute customer change quickly.</p>
+      </div>
+    </div>
+
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        {% for category, message in messages %}
-          <div class="alert alert-{{ category }} alert-dismissible fade show py-2 small" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-          </div>
-        {% endfor %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="flash-msg flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
       {% endif %}
     {% endwith %}
 
-    <div class="row g-4">
-      <!-- سلة المشتريات -->
-      <div class="col-lg-7">
-        <div class="card border-0 shadow-sm p-4">
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <div>
-              <h5 class="fw-bold mb-0">Current Checkout Cart</h5>
-              <small class="text-muted">Cashier: {{ name }}</small>
-            </div>
-            <span class="badge bg-secondary">{{ cart|length }} items</span>
-          </div>
-
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>Item</th>
-                <th class="text-center">Qty</th>
-                <th class="text-end">Unit Price</th>
-                <th class="text-end">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for item in cart %}
-              <tr>
-                <td class="fw-medium">{{ item.name }}</td>
-                <td class="text-center">{{ item.qty }}</td>
-                <td class="text-end">{{ "%.2f"|format(item.price) }} EGP</td>
-                <td class="text-end fw-semibold">{{ "%.2f"|format(item.price * item.qty) }} EGP</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+    <div class="pos-layout">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Available Products</h2>
+          <span class="product-meta">{{ products|length }} items</span>
         </div>
-      </div>
 
-      <!-- كود الخصم وملخص الفاتورة -->
-      <div class="col-lg-5">
-        <div class="card border-0 shadow-sm p-4 mb-3">
-          <h6 class="fw-bold mb-3">Promo Code Discount</h6>
+        <div class="catalog-grid">
+          {% for product in products %}
+            <div class="product-tile">
+              <div>
+                <div class="product-name">{{ product.name }}</div>
+                <div class="product-meta">
+                  {{ product.category or 'General' }} &bull; Stock: {{ product.stock }}
+                </div>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span class="product-price">{{ "%.2f"|format(product.price|float) }}</span>
+                <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
+                  <input type="hidden" name="action" value="add_item" />
+                  <input type="hidden" name="product_id" value="{{ product.id }}" />
+                  <button
+                    type="submit"
+                    class="btn btn-sm btn-primary"
+                    {% if (product.stock|int) <= 0 %}disabled{% endif %}
+                  >
+                    + Add
+                  </button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
 
-          {% if applied_code %}
-            <div class="d-flex justify-content-between align-items-center bg-success-subtle border border-success-subtle rounded p-2 px-3 mb-2">
-              <span class="text-success fw-semibold small">Applied: {{ applied_code }}</span>
-              <form method="POST" action="{{ url_for('pos') }}" class="m-0">
-                <input type="hidden" name="action" value="remove_promo" />
-                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">Remove</button>
+      <div>
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Active Customer Cart</h2>
+            {% if cart %}
+              <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
+                <input type="hidden" name="action" value="clear_cart" />
+                <button type="submit" class="btn btn-sm btn-ghost">Clear Cart</button>
               </form>
+            {% endif %}
+          </div>
+
+          <div class="cart-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Price</th>
+                  <th>Quantity</th>
+                  <th>Line Total</th>
+                  <th>Remove</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% if cart %}
+                  {% for item in cart %}
+                    <tr>
+                      <td><strong>{{ item.name }}</strong></td>
+                      <td>{{ "%.2f"|format(item.price|float) }}</td>
+                      <td>
+                        <div class="qty-controls">
+                          <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
+                            <input type="hidden" name="action" value="update_qty" />
+                            <input type="hidden" name="product_id" value="{{ item.id }}" />
+                            <input type="hidden" name="delta" value="-1" />
+                            <button type="submit" class="btn btn-sm btn-ghost" aria-label="Decrease quantity">-</button>
+                          </form>
+                          <span class="qty-badge">{{ item.qty }}</span>
+                          <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
+                            <input type="hidden" name="action" value="update_qty" />
+                            <input type="hidden" name="product_id" value="{{ item.id }}" />
+                            <input type="hidden" name="delta" value="1" />
+                            <button type="submit" class="btn btn-sm btn-ghost" aria-label="Increase quantity">+</button>
+                          </form>
+                        </div>
+                      </td>
+                      <td><strong>{{ "%.2f"|format((item.price|float) * (item.qty|int)) }}</strong></td>
+                      <td>
+                        <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
+                          <input type="hidden" name="action" value="remove_item" />
+                          <input type="hidden" name="product_id" value="{{ item.id }}" />
+                          <button type="submit" class="btn btn-sm btn-danger">X</button>
+                        </form>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                {% else %}
+                  <tr>
+                    <td colspan="5" class="empty-cart">Your cart is currently empty.</td>
+                  </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+
+          <form method="POST" action="{{ url_for('pos') }}" class="form-inline">
+            <input type="hidden" name="action" value="promo" />
+            <input
+              type="text"
+              name="promo_code"
+              class="input-control"
+              placeholder="Promo code (e.g. SAVE10)"
+              value="{{ applied_code or '' }}"
+            />
+            <button type="submit" class="btn btn-md btn-primary">Apply Code</button>
+          </form>
+
+          <div class="summary-box">
+            <div class="summary-row">
+              <span>Subtotal</span>
+              <strong id="cart-subtotal">{{ "%.2f"|format(subtotal|float) }}</strong>
             </div>
-          {% else %}
-            <form method="POST" action="{{ url_for('pos') }}" class="d-flex gap-2">
-              <input type="hidden" name="action" value="apply_promo" />
-              <input type="text" name="promo_code" class="form-control text-uppercase" placeholder="e.g. SAVE10" required />
-              <button type="submit" class="btn btn-dark px-3">Apply</button>
-            </form>
+            <div class="summary-row">
+              <span>Discount{% if applied_code %} ({{ applied_code }}){% endif %}</span>
+              <strong id="cart-discount">-{{ "%.2f"|format(discount|float) }}</strong>
+            </div>
+            <div class="summary-row total-row">
+              <span>Total Due</span>
+              <span id="cart-total">{{ "%.2f"|format(total|float) }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Customer Change Calculator</h2>
+          </div>
+
+          <form method="POST" action="{{ url_for('pos') }}" class="form-inline">
+            <input type="hidden" name="action" value="calculate_change" />
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              name="cash_received"
+              class="input-control"
+              placeholder="Cash received from customer"
+              value="{{ cash_received or '' }}"
+              required
+            />
+            <button type="submit" class="btn btn-md btn-success">Calculate Change</button>
+          </form>
+
+          {% if change_info %}
+            {% if change_info.valid %}
+              <div class="change-box change-ok" id="change-result">
+                Change Due: {{ "%.2f"|format(change_info.change|float) }}
+              </div>
+            {% else %}
+              <div class="change-box change-warn" id="change-result">
+                {{ change_info.error }}
+              </div>
+            {% endif %}
           {% endif %}
-
-          <div class="mt-3">
-            <small class="text-muted d-block mb-1">Available Promo Codes:</small>
-            <div class="d-flex flex-wrap gap-1">
-              {% for code, info in promo_codes.items() %}
-                <span class="badge bg-light text-dark border" title="{{ info.description }}">{{ code }}</span>
-              {% endfor %}
-            </div>
-          </div>
-        </div>
-
-        <div class="card border-0 shadow-sm p-4">
-          <h6 class="fw-bold mb-3">Bill Summary</h6>
-          <div class="d-flex justify-content-between mb-2">
-            <span class="text-muted">Subtotal</span>
-            <span>{{ "%.2f"|format(subtotal) }} EGP</span>
-          </div>
-          <div class="d-flex justify-content-between mb-2 text-success">
-            <span>Promo Discount</span>
-            <span>- {{ "%.2f"|format(discount) }} EGP</span>
-          </div>
-          <hr />
-          <div class="d-flex justify-content-between fs-5 fw-bold">
-            <span>Final Total</span>
-            <span class="text-primary">{{ "%.2f"|format(final_total) }} EGP</span>
-          </div>
-        </div>
+        </section>
       </div>
     </div>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  </main>
 </body>
 </html>
