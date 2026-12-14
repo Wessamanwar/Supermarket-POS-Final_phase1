@@ -555,7 +555,7 @@
                   <div>
                     <div class="held-title">{{ hcart.label }}</div>
                     <div class="held-sub">
-                      {{ hcart.items|length }} lines &bull; Total: {{ "%.2f"|format(hcart.total|float) }} &bull; {{ hcart.held_at }}
+                      {{ hcart.item_count | default(0) }} lines &bull; Total: {{ "%.2f"|format(hcart.total|float) }} &bull; {{ hcart.held_at }}
                     </div>
                   </div>
                   <div style="display:flex; gap:8px; align-items:center;">
