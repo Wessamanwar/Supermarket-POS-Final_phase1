@@ -121,6 +121,29 @@ class TestInventoryAlertsAndCrud(unittest.TestCase):
         change_low = app_module.calculate_change(100.0, 80.0)
         self.assertFalse(change_low["valid"])
 
+    def test_hold_and_resume_customer_carts(self):
+        self.client.get("/pos")
+        resp_hold = self.client.post(
+            "/pos",
+            data={"action": "hold_cart", "hold_label": "Customer A"},
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_hold.status_code, 200)
+        with self.client.session_transaction() as sess:
+            self.assertEqual(sess["cart"], [])
+            self.assertEqual(len(sess["held_carts"]), 1)
+            hold_id = sess["held_carts"][0]["id"]
+
+        resp_resume = self.client.post(
+            "/pos",
+            data={"action": "resume_cart", "hold_id": str(hold_id)},
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_resume.status_code, 200)
+        with self.client.session_transaction() as sess:
+            self.assertGreater(len(sess["cart"]), 0)
+            self.assertEqual(len(sess["held_carts"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
