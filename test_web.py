@@ -101,6 +101,26 @@ class TestInventoryAlertsAndCrud(unittest.TestCase):
         remaining_ids = [p["id"] for p in app_module.load_products()]
         self.assertNotIn(2, remaining_ids)
 
+    def test_cart_quantity_controls_and_change_calculator(self):
+        self.client.get("/pos")
+        resp_inc = self.client.post(
+            "/pos",
+            data={"action": "update_qty", "product_id": "1", "delta": "1"},
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_inc.status_code, 200)
+        with self.client.session_transaction() as sess:
+            milk_item = next((i for i in sess["cart"] if i["id"] == 1), None)
+            self.assertIsNotNone(milk_item)
+            self.assertEqual(milk_item["qty"], 3)
+
+        change_ok = app_module.calculate_change(100.0, 150.0)
+        self.assertTrue(change_ok["valid"])
+        self.assertEqual(change_ok["change"], 50.0)
+
+        change_low = app_module.calculate_change(100.0, 80.0)
+        self.assertFalse(change_low["valid"])
+
 
 if __name__ == "__main__":
     unittest.main()
