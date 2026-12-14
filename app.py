@@ -87,6 +87,13 @@ def find_product_index(products, product_id):
     return -1
 
 
+def find_product_by_id(products, product_id):
+    for item in products:
+        if str(item.get("id")) == str(product_id):
+            return item
+    return None
+
+
 def parse_expiry_date(date_str):
     if not date_str:
         return None
@@ -135,6 +142,43 @@ def evaluate_product_alerts(product, reference_date=None):
     enriched["expiry_status"] = expiry_status
     enriched["has_alert"] = has_alert
     return enriched
+
+
+def calculate_cart_totals(cart, applied_code):
+    subtotal = round(sum(float(item["price"]) * int(item["qty"]) for item in cart), 2)
+    discount = 0.0
+    valid_code = applied_code
+
+    if valid_code and valid_code in PROMO_CODES:
+        rule = PROMO_CODES[valid_code]
+        if subtotal >= rule["min_total"]:
+            if rule["type"] == "percent":
+                discount = round(subtotal * (rule["value"] / 100.0), 2)
+            elif rule["type"] == "fixed":
+                discount = round(min(float(rule["value"]), subtotal), 2)
+        else:
+            valid_code = None
+            discount = 0.0
+    else:
+        valid_code = None
+
+    total = round(max(subtotal - discount, 0.0), 2)
+    return subtotal, discount, total, valid_code
+
+
+def calculate_change(total, cash_received):
+    total_val = round(float(total), 2)
+    cash_val = round(float(cash_received), 2)
+    if cash_val < 0:
+        return {"valid": False, "error": "Cash received cannot be negative.", "change": 0.0}
+    if cash_val < total_val:
+        shortage = round(total_val - cash_val, 2)
+        return {
+            "valid": False,
+            "error": f"Insufficient cash. Missing {shortage:.2f}.",
+            "change": 0.0,
+        }
+    return {"valid": True, "error": None, "change": round(cash_val - total_val, 2)}
 
 
 def login_required(view_func):
@@ -210,54 +254,154 @@ def dashboard():
 @login_required
 def pos():
     products = load_products()
-    cart = session.get("cart", list(SAMPLE_CART))
+    if "cart" not in session:
+        session["cart"] = [dict(item) for item in SAMPLE_CART]
+    cart = session.get("cart", [])
     applied_code = session.get("promo_code")
-
-    subtotal = sum(item["price"] * item["qty"] for item in cart)
-    discount = 0.0
+    cash_received_raw = session.get("cash_received", "")
 
     if request.method == "POST":
-        code = request.form.get("promo_code", "").strip().upper()
-        if not code:
-            session.pop("promo_code", None)
-            applied_code = None
-            flash("Promo code cleared.", "info")
-        elif code not in PROMO_CODES:
-            flash("Invalid promo code.", "danger")
-        else:
-            rule = PROMO_CODES[code]
-            if subtotal < rule["min_total"]:
-                flash(
-                    f"Code {code} requires a minimum subtotal of {rule['min_total']:.2f}.",
-                    "warning",
-                )
+        action = request.form.get("action", "promo").strip()
+
+        if action == "add_item":
+            product_id = request.form.get("product_id")
+            prod = find_product_by_id(products, product_id)
+            if not prod:
+                flash("Product not found.", "danger")
             else:
-                session["promo_code"] = code
-                applied_code = code
-                flash(f"Promo code {code} applied!", "success")
+                stock_limit = int(prod.get("stock", 0))
+                if stock_limit <= 0:
+                    flash(f"'{prod['name']}' is out of stock.", "warning")
+                else:
+                    existing = next((c for c in cart if str(c["id"]) == str(prod["id"])), None)
+                    current_qty = int(existing["qty"]) if existing else 0
+                    if current_qty + 1 > stock_limit:
+                        flash(f"Only {stock_limit} units of '{prod['name']}' available in stock.", "warning")
+                    else:
+                        if existing:
+                            existing["qty"] = current_qty + 1
+                            existing["price"] = float(prod["price"])
+                        else:
+                            cart.append(
+                                {
+                                    "id": prod["id"],
+                                    "name": prod["name"],
+                                    "price": float(prod["price"]),
+                                    "qty": 1,
+                                }
+                            )
+                        session["cart"] = cart
+                        flash(f"Added '{prod['name']}' to cart.", "success")
 
-    if applied_code and applied_code in PROMO_CODES:
-        rule = PROMO_CODES[applied_code]
-        if subtotal >= rule["min_total"]:
-            if rule["type"] == "percent":
-                discount = round(subtotal * (rule["value"] / 100.0), 2)
-            elif rule["type"] == "fixed":
-                discount = round(min(float(rule["value"]), subtotal), 2)
-        else:
+        elif action == "update_qty":
+            product_id = request.form.get("product_id")
+            delta_raw = request.form.get("delta")
+            exact_qty_raw = request.form.get("qty")
+            item_idx = next((i for i, c in enumerate(cart) if str(c["id"]) == str(product_id)), -1)
+
+            if item_idx == -1:
+                flash("Item not found in cart.", "warning")
+            else:
+                current_item = cart[item_idx]
+                prod = find_product_by_id(products, product_id)
+                stock_limit = int(prod.get("stock", current_item["qty"])) if prod else int(current_item["qty"])
+
+                if delta_raw is not None and delta_raw != "":
+                    try:
+                        new_qty = int(current_item["qty"]) + int(delta_raw)
+                    except ValueError:
+                        new_qty = int(current_item["qty"])
+                elif exact_qty_raw is not None and exact_qty_raw != "":
+                    try:
+                        new_qty = int(exact_qty_raw)
+                    except ValueError:
+                        flash("Quantity must be a valid number.", "danger")
+                        new_qty = int(current_item["qty"])
+                else:
+                    new_qty = int(current_item["qty"])
+
+                if new_qty <= 0:
+                    removed = cart.pop(item_idx)
+                    session["cart"] = cart
+                    flash(f"Removed '{removed['name']}' from cart.", "info")
+                elif new_qty > stock_limit:
+                    flash(f"Cannot exceed available stock ({stock_limit}) for '{current_item['name']}'.", "warning")
+                else:
+                    current_item["qty"] = new_qty
+                    session["cart"] = cart
+                    flash(f"Updated '{current_item['name']}' quantity to {new_qty}.", "success")
+
+        elif action == "remove_item":
+            product_id = request.form.get("product_id")
+            new_cart = [c for c in cart if str(c["id"]) != str(product_id)]
+            if len(new_cart) < len(cart):
+                session["cart"] = new_cart
+                cart = new_cart
+                flash("Item removed from cart.", "info")
+
+        elif action == "clear_cart":
+            session["cart"] = []
             session.pop("promo_code", None)
+            session.pop("cash_received", None)
+            cart = []
             applied_code = None
-            discount = 0.0
+            cash_received_raw = ""
+            flash("Cart cleared.", "info")
 
-    total = round(max(subtotal - discount, 0.0), 2)
+        elif action == "calculate_change":
+            cash_input = request.form.get("cash_received", "").strip()
+            session["cash_received"] = cash_input
+            cash_received_raw = cash_input
+
+        else:
+            code = request.form.get("promo_code", "").strip().upper()
+            if not code:
+                session.pop("promo_code", None)
+                applied_code = None
+                flash("Promo code cleared.", "info")
+            elif code not in PROMO_CODES:
+                flash("Invalid promo code.", "danger")
+            else:
+                subtotal_check, _, _, _ = calculate_cart_totals(cart, None)
+                rule = PROMO_CODES[code]
+                if subtotal_check < rule["min_total"]:
+                    flash(
+                        f"Code {code} requires a minimum subtotal of {rule['min_total']:.2f}.",
+                        "warning",
+                    )
+                else:
+                    session["promo_code"] = code
+                    applied_code = code
+                    flash(f"Promo code {code} applied!", "success")
+
+        return redirect(url_for("pos"))
+
+    subtotal, discount, total, valid_code = calculate_cart_totals(cart, applied_code)
+    if valid_code != applied_code:
+        session.pop("promo_code", None)
+        applied_code = valid_code
+
+    change_info = None
+    if str(cash_received_raw).strip() != "":
+        try:
+            cash_val = float(str(cash_received_raw).strip())
+            change_info = calculate_change(total, cash_val)
+            if not change_info["valid"] and change_info["error"]:
+                flash(change_info["error"], "warning")
+        except ValueError:
+            flash("Please enter a valid cash amount.", "danger")
+
     return render_template(
         "pos.html",
         products=products,
         cart=cart,
-        subtotal=round(subtotal, 2),
+        subtotal=subtotal,
         discount=discount,
         total=total,
         applied_code=applied_code,
         promo_codes=PROMO_CODES,
+        cash_received=cash_received_raw,
+        change_info=change_info,
     )
 
 
