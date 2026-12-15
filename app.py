@@ -37,9 +37,9 @@ SAMPLE_CART = [
 ]
 
 SAMPLE_SALES = [
-    {"id": 101, "total": 120.0, "payment_method": "Card", "category": "Dairy"},
-    {"id": 102, "total": 75.0, "payment_method": "Cash", "category": "Bakery"},
-    {"id": 103, "total": 155.0, "payment_method": "Cash", "category": "Dairy"},
+    {"id": 101, "date": "2026-12-10", "total": 120.0, "payment_method": "Card", "category": "Dairy"},
+    {"id": 102, "date": "2026-12-12", "total": 75.0, "payment_method": "Cash", "category": "Bakery"},
+    {"id": 103, "date": "2026-12-14", "total": 155.0, "payment_method": "Cash", "category": "Dairy"},
 ]
 
 
@@ -209,6 +209,29 @@ def build_held_cart_entry(hold_id, label, cart_items, applied_code):
     }
 
 
+def filter_sales_records(sales_records, start_date="", end_date="", payment_method="All"):
+    method_clean = str(payment_method or "All").strip()
+    start_dt = parse_expiry_date(start_date) if start_date else None
+    end_dt = parse_expiry_date(end_date) if end_date else None
+
+    filtered = []
+    for rec in sales_records or []:
+        rec_method = str(rec.get("payment_method", "Other")).strip()
+        if method_clean and method_clean.lower() != "all":
+            if rec_method.lower() != method_clean.lower():
+                continue
+
+        rec_dt = parse_expiry_date(rec.get("date", ""))
+        if start_dt and (rec_dt is None or rec_dt < start_dt):
+            continue
+        if end_dt and (rec_dt is None or rec_dt > end_dt):
+            continue
+
+        filtered.append(dict(rec))
+
+    return filtered
+
+
 def compute_sales_analytics(sales_records=None, products=None):
     records = sales_records if sales_records is not None else SAMPLE_SALES
     prod_list = products if products is not None else []
@@ -321,16 +344,34 @@ def home():
 @app.route("/dashboard")
 @role_required("admin")
 def dashboard():
+    start_date = request.args.get("start_date", "").strip()
+    end_date = request.args.get("end_date", "").strip()
+    payment_method = request.args.get("payment_method", "All").strip() or "All"
+
+    filtered_sales = filter_sales_records(
+        SAMPLE_SALES,
+        start_date=start_date,
+        end_date=end_date,
+        payment_method=payment_method,
+    )
+
     products = load_products()
     enriched_products = [evaluate_product_alerts(p) for p in products]
     alert_count = sum(1 for p in enriched_products if p["has_alert"])
-    analytics = compute_sales_analytics(SAMPLE_SALES, products)
+    analytics = compute_sales_analytics(filtered_sales, products)
     theme_mode = normalize_theme_mode(session.get("theme", "light"))
+    payment_methods = sorted({str(r.get("payment_method", "Other")) for r in SAMPLE_SALES})
+
     return render_template(
         "dashboard.html",
         products=enriched_products,
         promo_codes=PROMO_CODES,
         analytics=analytics,
+        sales_records=filtered_sales,
+        start_date=start_date,
+        end_date=end_date,
+        payment_method=payment_method,
+        payment_methods=payment_methods,
         alert_count=alert_count,
         theme_mode=theme_mode,
     )
