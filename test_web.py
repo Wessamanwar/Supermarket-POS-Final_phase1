@@ -144,6 +144,22 @@ class TestInventoryAlertsAndCrud(unittest.TestCase):
             self.assertGreater(len(sess["cart"]), 0)
             self.assertEqual(len(sess["held_carts"]), 0)
 
+    def test_admin_sales_analytics_dashboard(self):
+        metrics = app_module.compute_sales_analytics(
+            [
+                {"id": 1, "total": 100.0, "payment_method": "Cash", "category": "Dairy"},
+                {"id": 2, "total": 200.0, "payment_method": "Card", "category": "Bakery"},
+            ],
+            app_module.load_products(),
+        )
+        self.assertEqual(metrics["total_revenue"], 300.0)
+        self.assertEqual(metrics["total_orders"], 2)
+        self.assertEqual(metrics["avg_order_value"], 150.0)
+
+        resp = self.client.get("/dashboard")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"Sales Analytics Dashboard", resp.data)
+
 
 if __name__ == "__main__":
     unittest.main()
