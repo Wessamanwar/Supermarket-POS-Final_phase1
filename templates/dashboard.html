@@ -3,45 +3,321 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Dashboard — Supermarket POS</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <title>Admin Sales Analytics - Supermarket POS</title>
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0ea5e9;
+      --primary-dark: #0284c7;
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --indigo: #6366f1;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+      --danger-dark: #dc2626;
+      --border: #e2e8f0;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #fff;
+      padding: 15px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, var(--primary), var(--indigo));
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 7px 11px;
+      border-radius: 10px;
+    }
+
+    .brand-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      color: #e2e8f0;
+      text-decoration: none;
+      padding: 8px 15px;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+
+    .nav-link:hover,
+    .nav-link.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    .nav-link.logout {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .nav-link.logout:hover {
+      background: var(--danger-dark);
+    }
+
+    .page-wrap {
+      max-width: 1320px;
+      margin: 28px auto;
+      padding: 0 22px 40px;
+    }
+
+    .hero-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .hero-bar h1 {
+      font-size: 1.7rem;
+      font-weight: 800;
+    }
+
+    .hero-bar p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      border-top: 4px solid var(--primary);
+    }
+
+    .kpi-card.accent {
+      border-top-color: var(--accent);
+    }
+
+    .kpi-card.indigo {
+      border-top-color: var(--indigo);
+    }
+
+    .kpi-card.amber {
+      border-top-color: var(--amber);
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+
+    .kpi-value {
+      font-size: 1.65rem;
+      font-weight: 800;
+      margin-top: 6px;
+      color: var(--text);
+    }
+
+    .kpi-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 22px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-header h2 {
+      font-size: 1.12rem;
+      font-weight: 700;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      padding: 11px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    th {
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+  </style>
 </head>
-<body class="bg-light">
-  <nav class="navbar navbar-dark bg-dark px-4 py-3">
-    <span class="navbar-brand fw-bold">Supermarket POS <span class="badge bg-primary ms-2">ADMIN</span></span>
-    <div class="d-flex align-items-center gap-3">
-      <span class="text-light small">{{ name }}</span>
-      <a href="{{ url_for('pos') }}" class="btn btn-outline-light btn-sm">POS Screen</a>
-      <a href="{{ url_for('logout') }}" class="btn btn-danger btn-sm">Logout</a>
+<body>
+  <header class="topbar">
+    <div class="brand-box">
+      <div class="brand-badge">POS</div>
+      <div class="brand-title">Supermarket Admin Analytics</div>
     </div>
-  </nav>
+    <nav class="nav-group">
+      <a href="{{ url_for('dashboard') }}" class="nav-link active">Dashboard</a>
+      <a href="{{ url_for('inventory') }}" class="nav-link">Inventory</a>
+      <a href="{{ url_for('pos') }}" class="nav-link">POS Terminal</a>
+      <a href="{{ url_for('logout') }}" class="nav-link logout">Logout</a>
+    </nav>
+  </header>
 
-  <div class="container py-4">
-    <div class="mb-4">
-      <h4 class="fw-bold mb-1">Management Dashboard</h4>
-      <p class="text-muted small mb-0">Full system access: Dashboard, Inventory, Reports & POS.</p>
+  <main class="page-wrap">
+    <div class="hero-bar">
+      <div>
+        <h1>Sales Analytics Dashboard</h1>
+        <p>Overview of revenue, order volume, payment breakdown, and inventory value.</p>
+      </div>
     </div>
 
-    <div class="row g-3">
-      <div class="col-md-4">
-        <div class="card border-0 shadow-sm p-3">
-          <div class="text-muted small">Active Role</div>
-          <div class="fs-5 fw-bold text-primary mt-1">Administrator</div>
-        </div>
+    <section class="kpi-grid" id="analytics-kpis">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Revenue</div>
+        <div class="kpi-value" id="total-revenue">{{ "%.2f"|format(analytics.total_revenue|float) }}</div>
+        <div class="kpi-sub">Recorded store sales</div>
       </div>
-      <div class="col-md-4">
-        <div class="card border-0 shadow-sm p-3">
-          <div class="text-muted small">Inventory & Reports</div>
-          <div class="fs-5 fw-bold text-dark mt-1">Full Access</div>
-        </div>
+
+      <div class="kpi-card accent">
+        <div class="kpi-label">Total Orders</div>
+        <div class="kpi-value" id="total-orders">{{ analytics.total_orders }}</div>
+        <div class="kpi-sub">Completed checkout transactions</div>
       </div>
-      <div class="col-md-4">
-        <div class="card border-0 shadow-sm p-3">
-          <div class="text-muted small">Checkout Terminal</div>
-          <div class="fs-5 fw-bold text-success mt-1"><a href="{{ url_for('pos') }}" class="text-decoration-none text-success">Open POS →</a></div>
-        </div>
+
+      <div class="kpi-card indigo">
+        <div class="kpi-label">Average Order Value</div>
+        <div class="kpi-value" id="avg-order-value">{{ "%.2f"|format(analytics.avg_order_value|float) }}</div>
+        <div class="kpi-sub">Revenue per order</div>
       </div>
+
+      <div class="kpi-card amber">
+        <div class="kpi-label">Stock Valuation</div>
+        <div class="kpi-value" id="inventory-value">{{ "%.2f"|format(analytics.inventory_value|float) }}</div>
+        <div class="kpi-sub">{{ alert_count }} active stock/expiry alerts</div>
+      </div>
+    </section>
+
+    <div class="analytics-grid">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Revenue by Payment Method</h2>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Payment Method</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for method, amount in analytics.payment_totals.items() %}
+              <tr>
+                <td><strong>{{ method }}</strong></td>
+                <td>{{ "%.2f"|format(amount|float) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Revenue by Category</h2>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for cat, amount in analytics.category_totals.items() %}
+              <tr>
+                <td><strong>{{ cat }}</strong></td>
+                <td>{{ "%.2f"|format(amount|float) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
     </div>
-  </div>
+  </main>
 </body>
-</html> 
+</html>
