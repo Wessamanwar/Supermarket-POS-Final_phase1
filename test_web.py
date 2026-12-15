@@ -171,6 +171,25 @@ class TestInventoryAlertsAndCrud(unittest.TestCase):
             self.assertEqual(sess.get("theme"), "dark")
         self.assertIn(b'data-theme="dark"', resp_toggle.data)
 
+    def test_filter_sales_reports_by_date_and_payment_method(self):
+        sample = [
+            {"id": 1, "date": "2026-12-01", "total": 50.0, "payment_method": "Cash", "category": "Dairy"},
+            {"id": 2, "date": "2026-12-10", "total": 120.0, "payment_method": "Card", "category": "Bakery"},
+            {"id": 3, "date": "2026-12-15", "total": 80.0, "payment_method": "Cash", "category": "Dairy"},
+        ]
+        filtered = app_module.filter_sales_records(
+            sample,
+            start_date="2026-12-09",
+            end_date="2026-12-15",
+            payment_method="Cash",
+        )
+        self.assertEqual(len(filtered), 1)
+        self.assertEqual(filtered[0]["id"], 3)
+
+        resp = self.client.get("/dashboard?payment_method=Card")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"120.00", resp.data)
+
 
 if __name__ == "__main__":
     unittest.main()
