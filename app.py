@@ -43,6 +43,13 @@ SAMPLE_SALES = [
 ]
 
 
+def normalize_theme_mode(mode_value):
+    cleaned = str(mode_value or "light").strip().lower()
+    if cleaned in ("dark", "light"):
+        return cleaned
+    return "light"
+
+
 def load_products():
     if not os.path.exists(PRODUCTS_FILE):
         default_products = [
@@ -262,6 +269,22 @@ def role_required(*allowed_roles):
     return decorator
 
 
+@app.route("/theme/toggle", methods=["POST"])
+@login_required
+def toggle_theme():
+    current_theme = normalize_theme_mode(session.get("theme", "light"))
+    requested_theme = request.form.get("theme")
+    if requested_theme in ("light", "dark"):
+        next_theme = requested_theme
+    else:
+        next_theme = "dark" if current_theme == "light" else "light"
+    session["theme"] = next_theme
+    next_url = request.form.get("next") or request.referrer or url_for("dashboard")
+    if not str(next_url).startswith("/"):
+        next_url = url_for("dashboard")
+    return redirect(next_url)
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -302,12 +325,14 @@ def dashboard():
     enriched_products = [evaluate_product_alerts(p) for p in products]
     alert_count = sum(1 for p in enriched_products if p["has_alert"])
     analytics = compute_sales_analytics(SAMPLE_SALES, products)
+    theme_mode = normalize_theme_mode(session.get("theme", "light"))
     return render_template(
         "dashboard.html",
         products=enriched_products,
         promo_codes=PROMO_CODES,
         analytics=analytics,
         alert_count=alert_count,
+        theme_mode=theme_mode,
     )
 
 

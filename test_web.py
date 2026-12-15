@@ -160,6 +160,17 @@ class TestInventoryAlertsAndCrud(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"Sales Analytics Dashboard", resp.data)
 
+    def test_responsive_dark_light_mode_toggle(self):
+        resp_toggle = self.client.post(
+            "/theme/toggle",
+            data={"next": "/dashboard"},
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_toggle.status_code, 200)
+        with self.client.session_transaction() as sess:
+            self.assertEqual(sess.get("theme"), "dark")
+        self.assertIn(b'data-theme="dark"', resp_toggle.data)
+
 
 if __name__ == "__main__":
     unittest.main()
