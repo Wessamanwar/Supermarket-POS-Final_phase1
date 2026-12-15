@@ -583,12 +583,15 @@
         <section class="panel">
           <div class="panel-header">
             <h2>Active Customer Cart</h2>
-            {% if cart %}
-              <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
-                <input type="hidden" name="action" value="clear_cart" />
-                <button type="submit" class="btn btn-sm btn-ghost">Clear Cart</button>
-              </form>
-            {% endif %}
+            <div style="display:flex; gap:8px; align-items:center;">
+              <a href="{{ url_for('receipt') }}" class="btn btn-sm btn-primary" id="view-receipt-btn">Print Receipt</a>
+              {% if cart %}
+                <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
+                  <input type="hidden" name="action" value="clear_cart" />
+                  <button type="submit" class="btn btn-sm btn-ghost">Clear Cart</button>
+                </form>
+              {% endif %}
+            </div>
           </div>
 
           <div class="cart-table-wrap">
