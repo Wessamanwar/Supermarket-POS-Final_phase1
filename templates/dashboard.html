@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme_mode or 'light' }}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -23,6 +23,16 @@
       --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
     }
 
+    html[data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -35,18 +45,19 @@
       color: var(--text);
       line-height: 1.5;
       min-height: 100vh;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
 
     .topbar {
       background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       color: #fff;
-      padding: 15px 32px;
+      padding: 15px 28px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 14px;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
     }
 
     .brand-box {
@@ -79,7 +90,7 @@
     .nav-link {
       color: #e2e8f0;
       text-decoration: none;
-      padding: 8px 15px;
+      padding: 8px 14px;
       border-radius: 9px;
       font-size: 0.9rem;
       font-weight: 500;
@@ -101,10 +112,26 @@
       background: var(--danger-dark);
     }
 
+    .theme-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .theme-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
     .page-wrap {
       max-width: 1320px;
       margin: 28px auto;
-      padding: 0 22px 40px;
+      padding: 0 20px 40px;
     }
 
     .hero-bar {
@@ -128,7 +155,7 @@
 
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 18px;
       margin-bottom: 24px;
     }
@@ -177,7 +204,7 @@
 
     .analytics-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
       gap: 22px;
     }
 
@@ -187,6 +214,7 @@
       border-radius: 16px;
       padding: 22px;
       box-shadow: var(--shadow);
+      overflow-x: auto;
     }
 
     .panel-header {
@@ -223,6 +251,16 @@
       text-transform: uppercase;
       letter-spacing: 0.4px;
     }
+
+    @media (max-width: 640px) {
+      .topbar {
+        padding: 14px 16px;
+      }
+
+      .hero-bar h1 {
+        font-size: 1.4rem;
+      }
+    }
   </style>
 </head>
 <body>
@@ -235,6 +273,16 @@
       <a href="{{ url_for('dashboard') }}" class="nav-link active">Dashboard</a>
       <a href="{{ url_for('inventory') }}" class="nav-link">Inventory</a>
       <a href="{{ url_for('pos') }}" class="nav-link">POS Terminal</a>
+      <form method="POST" action="{{ url_for('toggle_theme') }}" style="display:inline;">
+        <input type="hidden" name="next" value="{{ url_for('dashboard') }}" />
+        <button type="submit" class="theme-btn" id="theme-toggle-btn">
+          {% if (theme_mode or 'light') == 'dark' %}
+            Light Mode
+          {% else %}
+            Dark Mode
+          {% endif %}
+        </button>
+      </form>
       <a href="{{ url_for('logout') }}" class="nav-link logout">Logout</a>
     </nav>
   </header>
