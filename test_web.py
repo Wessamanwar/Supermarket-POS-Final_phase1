@@ -190,6 +190,22 @@ class TestInventoryAlertsAndCrud(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"120.00", resp.data)
 
+    def test_printable_customer_receipt_view(self):
+        receipt_obj = app_module.build_receipt_data(
+            [{"id": 1, "name": "Milk", "price": 25.0, "qty": 2}],
+            applied_code="SAVE10",
+            cashier_name="Cashier Desk 1",
+            cash_received_raw="100",
+        )
+        self.assertEqual(receipt_obj["subtotal"], 50.0)
+        self.assertEqual(receipt_obj["discount"], 5.0)
+        self.assertEqual(receipt_obj["total"], 45.0)
+
+        self.client.get("/pos")
+        resp = self.client.get("/pos/receipt")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"Supermarket POS Receipt", resp.data)
+
 
 if __name__ == "__main__":
     unittest.main()

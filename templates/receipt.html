@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Receipt - Supermarket POS</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background: #eef2f6;
+      color: #0f172a;
+      padding: 28px 16px;
+    }
+
+    .actions-bar {
+      max-width: 520px;
+      margin: 0 auto 16px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 16px;
+      border: none;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: #0ea5e9;
+      color: #fff;
+    }
+
+    .btn-ghost {
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+    }
+
+    .receipt-card {
+      max-width: 520px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 26px;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+    }
+
+    .receipt-header {
+      text-align: center;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px dashed #cbd5e1;
+    }
+
+    .receipt-header h1 {
+      font-size: 1.45rem;
+      font-weight: 800;
+    }
+
+    .receipt-meta {
+      font-size: 0.85rem;
+      color: #64748b;
+      margin-top: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+    }
+
+    th,
+    td {
+      padding: 9px 6px;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.9rem;
+      text-align: left;
+    }
+
+    th {
+      color: #64748b;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+    }
+
+    .totals {
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.95rem;
+    }
+
+    .total-line {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .grand-total {
+      font-size: 1.2rem;
+      font-weight: 800;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .receipt-footer {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 0.84rem;
+      color: #64748b;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+
+      .actions-bar {
+        display: none;
+      }
+
+      .receipt-card {
+        box-shadow: none;
+        border: none;
+        max-width: 100%;
+        padding: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="actions-bar">
+    <a href="{{ url_for('pos') }}" class="btn btn-ghost">Back to POS</a>
+    <button type="button" class="btn btn-primary" id="print-receipt-btn" onclick="window.print()">Print Receipt</button>
+  </div>
+
+  <article class="receipt-card" id="printable-receipt">
+    <div class="receipt-header">
+      <h1>Supermarket POS Receipt</h1>
+      <div class="receipt-meta">Receipt #: {{ receipt.receipt_number }}</div>
+      <div class="receipt-meta">Date: {{ receipt.issued_at }} &bull; Cashier: {{ receipt.cashier_name }}</div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Qty</th>
+          <th>Price</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in receipt['items'] %}
+          <tr>
+            <td>{{ item.name }}</td>
+            <td>{{ item.qty }}</td>
+            <td>{{ "%.2f"|format(item.price|float) }}</td>
+            <td><strong>{{ "%.2f"|format(item.line_total|float) }}</strong></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="totals">
+      <div class="total-line">
+        <span>Subtotal</span>
+        <strong>{{ "%.2f"|format(receipt.subtotal|float) }}</strong>
+      </div>
+      <div class="total-line">
+        <span>Discount{% if receipt.promo_code %} ({{ receipt.promo_code }}){% endif %}</span>
+        <strong>-{{ "%.2f"|format(receipt.discount|float) }}</strong>
+      </div>
+      <div class="total-line grand-total">
+        <span>Total Paid</span>
+        <span>{{ "%.2f"|format(receipt.total|float) }}</span>
+      </div>
+      {% if receipt.cash_info and receipt.cash_info.valid %}
+        <div class="total-line">
+          <span>Cash Received</span>
+          <span>{{ "%.2f"|format(receipt.cash_info.cash_received|float) }}</span>
+        </div>
+        <div class="total-line">
+          <span>Change Due</span>
+          <strong>{{ "%.2f"|format(receipt.cash_info.change|float) }}</strong>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="receipt-footer">Thank you for shopping with us!</div>
+  </article>
+</body>
+</html>

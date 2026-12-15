@@ -209,6 +209,43 @@ def build_held_cart_entry(hold_id, label, cart_items, applied_code):
     }
 
 
+def build_receipt_data(cart_items, applied_code=None, cashier_name="Cashier Desk 1", cash_received_raw=""):
+    items = []
+    for item in cart_items or []:
+        qty = int(item.get("qty", 0))
+        price = float(item.get("price", 0.0))
+        items.append(
+            {
+                "id": item.get("id"),
+                "name": item.get("name", "Item"),
+                "price": round(price, 2),
+                "qty": qty,
+                "line_total": round(price * qty, 2),
+            }
+        )
+
+    subtotal, discount, total, valid_code = calculate_cart_totals(items, applied_code)
+    cash_info = None
+    if str(cash_received_raw).strip() != "":
+        try:
+            cash_val = float(str(cash_received_raw).strip())
+            cash_info = {"cash_received": round(cash_val, 2), **calculate_change(total, cash_val)}
+        except ValueError:
+            cash_info = None
+
+    return {
+        "receipt_number": f"RCPT-{datetime.now().strftime('%Y%m%d%H%M%S')}",
+        "issued_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "cashier_name": cashier_name or "Cashier Desk 1",
+        "items": items,
+        "subtotal": subtotal,
+        "discount": discount,
+        "total": total,
+        "promo_code": valid_code,
+        "cash_info": cash_info,
+    }
+
+
 def filter_sales_records(sales_records, start_date="", end_date="", payment_method="All"):
     method_clean = str(payment_method or "All").strip()
     start_dt = parse_expiry_date(start_date) if start_date else None
@@ -581,6 +618,20 @@ def pos():
         cash_received=cash_received_raw,
         change_info=change_info,
     )
+
+
+@app.route("/pos/receipt")
+@login_required
+def receipt():
+    if "cart" not in session:
+        session["cart"] = [dict(item) for item in SAMPLE_CART]
+    receipt_data = build_receipt_data(
+        session.get("cart", []),
+        applied_code=session.get("promo_code"),
+        cashier_name=session.get("name", "Cashier Desk 1"),
+        cash_received_raw=session.get("cash_received", ""),
+    )
+    return render_template("receipt.html", receipt=receipt_data)
 
 
 @app.route("/inventory", methods=["GET", "POST"])
