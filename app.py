@@ -36,6 +36,12 @@ SAMPLE_CART = [
     {"id": 2, "name": "Bread", "price": 10.0, "qty": 3},
 ]
 
+SAMPLE_SALES = [
+    {"id": 101, "total": 120.0, "payment_method": "Card", "category": "Dairy"},
+    {"id": 102, "total": 75.0, "payment_method": "Cash", "category": "Bakery"},
+    {"id": 103, "total": 155.0, "payment_method": "Cash", "category": "Dairy"},
+]
+
 
 def load_products():
     if not os.path.exists(PRODUCTS_FILE):
@@ -181,6 +187,52 @@ def calculate_change(total, cash_received):
     return {"valid": True, "error": None, "change": round(cash_val - total_val, 2)}
 
 
+def build_held_cart_entry(hold_id, label, cart_items, applied_code):
+    copied_items = [dict(item) for item in cart_items]
+    sub_val, _, tot_val, _ = calculate_cart_totals(copied_items, applied_code)
+    return {
+        "id": hold_id,
+        "label": label,
+        "items": copied_items,
+        "item_count": len(copied_items),
+        "promo_code": applied_code,
+        "subtotal": sub_val,
+        "total": tot_val,
+        "held_at": datetime.now().strftime("%H:%M:%S"),
+    }
+
+
+def compute_sales_analytics(sales_records=None, products=None):
+    records = sales_records if sales_records is not None else SAMPLE_SALES
+    prod_list = products if products is not None else []
+
+    total_revenue = round(sum(float(r.get("total", 0.0)) for r in records), 2)
+    total_orders = len(records)
+    avg_order_value = round(total_revenue / total_orders, 2) if total_orders > 0 else 0.0
+
+    payment_totals = {}
+    category_totals = {}
+    for rec in records:
+        pm = str(rec.get("payment_method", "Other"))
+        cat = str(rec.get("category", "General"))
+        amt = float(rec.get("total", 0.0))
+        payment_totals[pm] = round(payment_totals.get(pm, 0.0) + amt, 2)
+        category_totals[cat] = round(category_totals.get(cat, 0.0) + amt, 2)
+
+    inventory_value = round(
+        sum(float(p.get("price", 0.0)) * int(p.get("stock", 0)) for p in prod_list), 2
+    )
+
+    return {
+        "total_revenue": total_revenue,
+        "total_orders": total_orders,
+        "avg_order_value": avg_order_value,
+        "payment_totals": payment_totals,
+        "category_totals": category_totals,
+        "inventory_value": inventory_value,
+    }
+
+
 def login_required(view_func):
     @wraps(view_func)
     def wrapped(*args, **kwargs):
@@ -247,7 +299,16 @@ def home():
 @role_required("admin")
 def dashboard():
     products = load_products()
-    return render_template("dashboard.html", products=products, promo_codes=PROMO_CODES)
+    enriched_products = [evaluate_product_alerts(p) for p in products]
+    alert_count = sum(1 for p in enriched_products if p["has_alert"])
+    analytics = compute_sales_analytics(SAMPLE_SALES, products)
+    return render_template(
+        "dashboard.html",
+        products=enriched_products,
+        promo_codes=PROMO_CODES,
+        analytics=analytics,
+        alert_count=alert_count,
+    )
 
 
 @app.route("/pos", methods=["GET", "POST"])
@@ -340,7 +401,6 @@ def pos():
             new_cart = [c for c in cart if str(c["id"]) != str(product_id)]
             if len(new_cart) < len(cart):
                 session["cart"] = new_cart
-                cart = new_cart
                 flash("Item removed from cart.", "info")
 
         elif action == "clear_cart":
@@ -356,17 +416,8 @@ def pos():
                 label = request.form.get("hold_label", "").strip()
                 if not label:
                     label = f"Held Cart #{len(held_carts) + 1}"
-                sub_val, _, tot_val, _ = calculate_cart_totals(cart, applied_code)
-                held_entry = {
-                    "id": len(held_carts) + 1 if not held_carts else max(h["id"] for h in held_carts) + 1,
-                    "label": label,
-                    "items": [dict(item) for item in cart],
-                    "promo_code": applied_code,
-                    "subtotal": sub_val,
-                    "total": tot_val,
-                    "held_at": datetime.now().strftime("%H:%M:%S"),
-                }
-                held_carts.append(held_entry)
+                next_hold_id = max([int(h.get("id", 0)) for h in held_carts] + [0]) + 1
+                held_carts.append(build_held_cart_entry(next_hold_id, label, cart, applied_code))
                 session["held_carts"] = held_carts
                 session["cart"] = []
                 session.pop("promo_code", None)
@@ -375,24 +426,21 @@ def pos():
 
         elif action == "resume_cart":
             hold_id = request.form.get("hold_id")
-            found_idx = next((i for i, h in enumerate(held_carts) if str(h["id"]) == str(hold_id)), -1)
+            found_idx = next((i for i, h in enumerate(held_carts) if str(h.get("id")) == str(hold_id)), -1)
             if found_idx == -1:
                 flash("Held cart not found.", "danger")
             else:
                 if cart:
-                    sub_val, _, tot_val, _ = calculate_cart_totals(cart, applied_code)
+                    auto_id = max([int(h.get("id", 0)) for h in held_carts] + [0]) + 1
                     held_carts.append(
-                        {
-                            "id": max([h["id"] for h in held_carts] + [0]) + 1,
-                            "label": f"Auto-Held #{len(held_carts) + 1}",
-                            "items": [dict(item) for item in cart],
-                            "promo_code": applied_code,
-                            "subtotal": sub_val,
-                            "total": tot_val,
-                            "held_at": datetime.now().strftime("%H:%M:%S"),
-                        }
+                        build_held_cart_entry(
+                            auto_id,
+                            f"Auto-Held #{len(held_carts) + 1}",
+                            cart,
+                            applied_code,
+                        )
                     )
-                    found_idx = next((i for i, h in enumerate(held_carts) if str(h["id"]) == str(hold_id)), -1)
+                    found_idx = next((i for i, h in enumerate(held_carts) if str(h.get("id")) == str(hold_id)), -1)
 
                 resumed = held_carts.pop(found_idx)
                 session["held_carts"] = held_carts
@@ -406,7 +454,7 @@ def pos():
 
         elif action == "delete_held_cart":
             hold_id = request.form.get("hold_id")
-            updated_held = [h for h in held_carts if str(h["id"]) != str(hold_id)]
+            updated_held = [h for h in held_carts if str(h.get("id")) != str(hold_id)]
             if len(updated_held) < len(held_carts):
                 session["held_carts"] = updated_held
                 flash("Held cart removed.", "info")
