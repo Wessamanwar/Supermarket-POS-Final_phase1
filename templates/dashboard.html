@@ -153,6 +153,59 @@
       font-size: 0.95rem;
     }
 
+    .filter-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-group label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .input-control {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 15px;
+      border: none;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-ghost {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -206,6 +259,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
       gap: 22px;
+      margin-bottom: 22px;
     }
 
     .panel {
@@ -215,6 +269,7 @@
       padding: 22px;
       box-shadow: var(--shadow);
       overflow-x: auto;
+      margin-bottom: 20px;
     }
 
     .panel-header {
@@ -251,16 +306,6 @@
       text-transform: uppercase;
       letter-spacing: 0.4px;
     }
-
-    @media (max-width: 640px) {
-      .topbar {
-        padding: 14px 16px;
-      }
-
-      .hero-bar h1 {
-        font-size: 1.4rem;
-      }
-    }
   </style>
 </head>
 <body>
@@ -294,6 +339,47 @@
         <p>Overview of revenue, order volume, payment breakdown, and inventory value.</p>
       </div>
     </div>
+
+    <section class="panel">
+      <form method="GET" action="{{ url_for('dashboard') }}" class="filter-form" id="sales-filter-form">
+        <div class="field-group">
+          <label for="start_date">Start Date</label>
+          <input
+            type="date"
+            id="start_date"
+            name="start_date"
+            class="input-control"
+            value="{{ start_date or '' }}"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="end_date">End Date</label>
+          <input
+            type="date"
+            id="end_date"
+            name="end_date"
+            class="input-control"
+            value="{{ end_date or '' }}"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="payment_method">Payment Method</label>
+          <select id="payment_method" name="payment_method" class="input-control">
+            <option value="All" {% if payment_method == 'All' %}selected{% endif %}>All</option>
+            {% for pm in payment_methods %}
+              <option value="{{ pm }}" {% if payment_method == pm %}selected{% endif %}>{{ pm }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div style="display:flex; gap:8px;">
+          <button type="submit" class="btn btn-primary">Filter</button>
+          <a href="{{ url_for('dashboard') }}" class="btn btn-ghost">Reset</a>
+        </div>
+      </form>
+    </section>
 
     <section class="kpi-grid" id="analytics-kpis">
       <div class="kpi-card">
@@ -366,6 +452,41 @@
         </table>
       </section>
     </div>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Filtered Sales Transactions</h2>
+        <span style="color:var(--muted); font-size:0.85rem;">{{ sales_records|length }} records</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Order ID</th>
+            <th>Date</th>
+            <th>Payment Method</th>
+            <th>Category</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if sales_records %}
+            {% for rec in sales_records %}
+              <tr>
+                <td>#{{ rec.id }}</td>
+                <td>{{ rec.date }}</td>
+                <td>{{ rec.payment_method }}</td>
+                <td>{{ rec.category }}</td>
+                <td><strong>{{ "%.2f"|format(rec.total|float) }}</strong></td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="5" style="text-align:center; color:var(--muted);">No sales records match the selected filters.</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </section>
   </main>
 </body>
 </html>
