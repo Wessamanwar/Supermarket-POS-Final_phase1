@@ -17,6 +17,7 @@ app.secret_key = os.environ.get("SECRET_KEY", "supermarket-pos-secret-key")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PRODUCTS_FILE = os.path.join(BASE_DIR, "products.json")
+SALES_FILE = os.path.join(BASE_DIR, "sales.json")
 LOW_STOCK_THRESHOLD = 5
 EXPIRING_SOON_DAYS = 7
 
@@ -91,6 +92,24 @@ def load_products():
 def save_products(products):
     with open(PRODUCTS_FILE, "w", encoding="utf-8") as f:
         json.dump(products, f, indent=2, ensure_ascii=False)
+
+
+def load_sales():
+    if not os.path.exists(SALES_FILE):
+        default_sales = [dict(rec) for rec in SAMPLE_SALES]
+        save_sales(default_sales)
+        return default_sales
+
+    with open(SALES_FILE, "r", encoding="utf-8") as f:
+        data = json.load(f)
+        if isinstance(data, list):
+            return data
+        return data.get("sales", [])
+
+
+def save_sales(sales_records):
+    with open(SALES_FILE, "w", encoding="utf-8") as f:
+        json.dump(sales_records, f, indent=2, ensure_ascii=False)
 
 
 def find_product_index(products, product_id):
@@ -270,7 +289,7 @@ def filter_sales_records(sales_records, start_date="", end_date="", payment_meth
 
 
 def compute_sales_analytics(sales_records=None, products=None):
-    records = sales_records if sales_records is not None else SAMPLE_SALES
+    records = sales_records if sales_records is not None else load_sales()
     prod_list = products if products is not None else []
 
     total_revenue = round(sum(float(r.get("total", 0.0)) for r in records), 2)
@@ -385,8 +404,9 @@ def dashboard():
     end_date = request.args.get("end_date", "").strip()
     payment_method = request.args.get("payment_method", "All").strip() or "All"
 
+    all_sales = load_sales()
     filtered_sales = filter_sales_records(
-        SAMPLE_SALES,
+        all_sales,
         start_date=start_date,
         end_date=end_date,
         payment_method=payment_method,
@@ -397,7 +417,7 @@ def dashboard():
     alert_count = sum(1 for p in enriched_products if p["has_alert"])
     analytics = compute_sales_analytics(filtered_sales, products)
     theme_mode = normalize_theme_mode(session.get("theme", "light"))
-    payment_methods = sorted({str(r.get("payment_method", "Other")) for r in SAMPLE_SALES})
+    payment_methods = sorted({str(r.get("payment_method", "Other")) for r in all_sales} | {"Cash", "Card"})
 
     return render_template(
         "dashboard.html",
@@ -512,6 +532,62 @@ def pos():
             session.pop("cash_received", None)
             flash("Cart cleared.", "info")
 
+        elif action == "checkout":
+            if not cart:
+                flash("Cart is empty. Add items before checkout.", "warning")
+            else:
+                stock_error = None
+                for item in cart:
+                    prod = find_product_by_id(products, item["id"])
+                    req_qty = int(item.get("qty", 0))
+                    if not prod:
+                        stock_error = f"Product '{item.get('name', 'Item')}' is no longer available."
+                        break
+                    avail_qty = int(prod.get("stock", 0))
+                    if req_qty > avail_qty:
+                        stock_error = f"Not enough stock for '{prod['name']}' (requested {req_qty}, available {avail_qty})."
+                        break
+
+                if stock_error:
+                    flash(stock_error, "danger")
+                else:
+                    for item in cart:
+                        p_idx = find_product_index(products, item["id"])
+                        if p_idx != -1:
+                            products[p_idx]["stock"] = int(products[p_idx].get("stock", 0)) - int(item["qty"])
+                    save_products(products)
+
+                    _, _, total_due, valid_code = calculate_cart_totals(cart, applied_code)
+                    payment_method = request.form.get("payment_method", "Cash").strip() or "Cash"
+                    if payment_method not in ("Cash", "Card"):
+                        payment_method = "Cash"
+
+                    first_prod = find_product_by_id(products, cart[0]["id"])
+                    main_category = (first_prod.get("category") if first_prod else None) or "General"
+
+                    sales_records = load_sales()
+                    next_order_id = max([int(r.get("id", 100)) for r in sales_records] + [100]) + 1
+                    new_sale = {
+                        "id": next_order_id,
+                        "date": datetime.now().strftime("%Y-%m-%d"),
+                        "total": round(float(total_due), 2),
+                        "payment_method": payment_method,
+                        "category": main_category,
+                    }
+                    sales_records.append(new_sale)
+                    save_sales(sales_records)
+
+                    session["last_receipt"] = build_receipt_data(
+                        cart,
+                        applied_code=valid_code,
+                        cashier_name=session.get("name", "Cashier Desk 1"),
+                        cash_received_raw=cash_received_raw,
+                    )
+                    session["cart"] = []
+                    session.pop("promo_code", None)
+                    session.pop("cash_received", None)
+                    flash(f"Checkout completed! Order #{next_order_id} ({total_due:.2f} - {payment_method}).", "success")
+
         elif action == "hold_cart":
             if not cart:
                 flash("Cannot hold an empty cart.", "warning")
@@ -623,14 +699,23 @@ def pos():
 @app.route("/pos/receipt")
 @login_required
 def receipt():
-    if "cart" not in session:
-        session["cart"] = [dict(item) for item in SAMPLE_CART]
-    receipt_data = build_receipt_data(
-        session.get("cart", []),
-        applied_code=session.get("promo_code"),
-        cashier_name=session.get("name", "Cashier Desk 1"),
-        cash_received_raw=session.get("cash_received", ""),
-    )
+    current_cart = session.get("cart", [])
+    if current_cart:
+        receipt_data = build_receipt_data(
+            current_cart,
+            applied_code=session.get("promo_code"),
+            cashier_name=session.get("name", "Cashier Desk 1"),
+            cash_received_raw=session.get("cash_received", ""),
+        )
+    elif session.get("last_receipt"):
+        receipt_data = session["last_receipt"]
+    else:
+        receipt_data = build_receipt_data(
+            [],
+            applied_code=None,
+            cashier_name=session.get("name", "Cashier Desk 1"),
+            cash_received_raw="",
+        )
     return render_template("receipt.html", receipt=receipt_data)
 
 
