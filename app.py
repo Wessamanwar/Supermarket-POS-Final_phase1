@@ -32,10 +32,7 @@ PROMO_CODES = {
     "VIP15": {"type": "fixed", "value": 15, "min_total": 100, "description": "$15 off orders >= 100"},
 }
 
-SAMPLE_CART = [
-    {"id": 1, "name": "Milk", "price": 25.0, "qty": 2},
-    {"id": 2, "name": "Bread", "price": 10.0, "qty": 3},
-]
+SAMPLE_CART = []
 
 SAMPLE_SALES = [
     {"id": 101, "date": "2026-12-10", "total": 120.0, "payment_method": "Card", "category": "Dairy"},
@@ -439,7 +436,7 @@ def dashboard():
 def pos():
     products = load_products()
     if "cart" not in session:
-        session["cart"] = [dict(item) for item in SAMPLE_CART]
+        session["cart"] = []
     if "held_carts" not in session:
         session["held_carts"] = []
 
