@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>POS Checkout & Cart - Supermarket POS</title>
+  <title>POS Terminal - Supermarket POS</title>
   <style>
     :root {
       --bg: #eef2f6;
@@ -125,14 +125,9 @@
     }
 
     .hero-bar h1 {
-      font-size: 1.7rem;
+      font-size: 1.65rem;
       font-weight: 800;
       color: #0f172a;
-    }
-
-    .hero-bar p {
-      color: var(--muted);
-      font-size: 0.95rem;
     }
 
     .flash-stack {
@@ -403,6 +398,18 @@
       flex-wrap: wrap;
     }
 
+    .checkout-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
     .input-control {
       flex: 1;
       min-width: 150px;
@@ -410,6 +417,7 @@
       border: 1px solid #cbd5e1;
       border-radius: 9px;
       font-size: 0.92rem;
+      background: #fff;
     }
 
     .input-control:focus {
@@ -476,7 +484,7 @@
   <header class="topbar">
     <div class="brand-box">
       <div class="brand-badge">POS</div>
-      <div class="brand-title">Supermarket Checkout Terminal</div>
+      <div class="brand-title">Supermarket POS</div>
     </div>
     <nav class="nav-group">
       {% if session.get('role') == 'admin' %}
@@ -490,10 +498,7 @@
 
   <main class="page-wrap">
     <div class="hero-bar">
-      <div>
-        <h1>Point of Sale &amp; Cart Controls</h1>
-        <p>Adjust item quantities, hold/resume customer carts, and calculate change quickly.</p>
-      </div>
+      <h1>POS Terminal</h1>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -510,7 +515,7 @@
       <div>
         <section class="panel">
           <div class="panel-header">
-            <h2>Available Products</h2>
+            <h2>Products</h2>
             <span class="product-meta">{{ products|length }} items</span>
           </div>
 
@@ -544,7 +549,7 @@
 
         <section class="panel">
           <div class="panel-header">
-            <h2>Held Carts Queue</h2>
+            <h2>Held Carts</h2>
             <span class="product-meta">{{ held_carts|length }} on hold</span>
           </div>
 
@@ -555,7 +560,7 @@
                   <div>
                     <div class="held-title">{{ hcart.label }}</div>
                     <div class="held-sub">
-                      {{ hcart.item_count | default(0) }} lines &bull; Total: {{ "%.2f"|format(hcart.total|float) }} &bull; {{ hcart.held_at }}
+                      {{ hcart.item_count | default(0) }} items &bull; Total: {{ "%.2f"|format(hcart.total|float) }} &bull; {{ hcart.held_at }}
                     </div>
                   </div>
                   <div style="display:flex; gap:8px; align-items:center;">
@@ -574,7 +579,7 @@
               {% endfor %}
             </div>
           {% else %}
-            <p class="empty-cart">No customer carts are currently on hold.</p>
+            <p class="empty-cart">No held carts.</p>
           {% endif %}
         </section>
       </div>
@@ -582,13 +587,13 @@
       <div>
         <section class="panel">
           <div class="panel-header">
-            <h2>Active Customer Cart</h2>
+            <h2>Cart</h2>
             <div style="display:flex; gap:8px; align-items:center;">
               <a href="{{ url_for('receipt') }}" class="btn btn-sm btn-primary" id="view-receipt-btn">Print Receipt</a>
               {% if cart %}
                 <form method="POST" action="{{ url_for('pos') }}" class="inline-form">
                   <input type="hidden" name="action" value="clear_cart" />
-                  <button type="submit" class="btn btn-sm btn-ghost">Clear Cart</button>
+                  <button type="submit" class="btn btn-sm btn-ghost">Clear</button>
                 </form>
               {% endif %}
             </div>
@@ -600,8 +605,8 @@
                 <tr>
                   <th>Item</th>
                   <th>Price</th>
-                  <th>Quantity</th>
-                  <th>Line Total</th>
+                  <th>Qty</th>
+                  <th>Total</th>
                   <th>Remove</th>
                 </tr>
               </thead>
@@ -640,7 +645,7 @@
                   {% endfor %}
                 {% else %}
                   <tr>
-                    <td colspan="5" class="empty-cart">Your cart is currently empty.</td>
+                    <td colspan="5" class="empty-cart">Cart is empty.</td>
                   </tr>
                 {% endif %}
               </tbody>
@@ -669,7 +674,7 @@
               placeholder="Promo code (e.g. SAVE10)"
               value="{{ applied_code or '' }}"
             />
-            <button type="submit" class="btn btn-md btn-primary">Apply Code</button>
+            <button type="submit" class="btn btn-md btn-primary">Apply</button>
           </form>
 
           <div class="summary-box">
@@ -682,15 +687,26 @@
               <strong id="cart-discount">-{{ "%.2f"|format(discount|float) }}</strong>
             </div>
             <div class="summary-row total-row">
-              <span>Total Due</span>
+              <span>Total</span>
               <span id="cart-total">{{ "%.2f"|format(total|float) }}</span>
             </div>
           </div>
+
+          {% if cart %}
+            <form method="POST" action="{{ url_for('pos') }}" class="checkout-box">
+              <input type="hidden" name="action" value="checkout" />
+              <select name="payment_method" class="input-control" aria-label="Payment Method">
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+              </select>
+              <button type="submit" class="btn btn-md btn-success" style="flex:1;">Checkout</button>
+            </form>
+          {% endif %}
         </section>
 
         <section class="panel">
           <div class="panel-header">
-            <h2>Customer Change Calculator</h2>
+            <h2>Change Calculator</h2>
           </div>
 
           <form method="POST" action="{{ url_for('pos') }}" class="form-inline">
@@ -701,17 +717,17 @@
               min="0"
               name="cash_received"
               class="input-control"
-              placeholder="Cash received from customer"
+              placeholder="Cash received"
               value="{{ cash_received or '' }}"
               required
             />
-            <button type="submit" class="btn btn-md btn-success">Calculate Change</button>
+            <button type="submit" class="btn btn-md btn-success">Calculate</button>
           </form>
 
           {% if change_info %}
             {% if change_info.valid %}
               <div class="change-box change-ok" id="change-result">
-                Change Due: {{ "%.2f"|format(change_info.change|float) }}
+                Change: {{ "%.2f"|format(change_info.change|float) }}
               </div>
             {% else %}
               <div class="change-box change-warn" id="change-result">
