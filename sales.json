@@ -1,16 +1,23 @@
 [
   {
     "id": 101,
-    "date": "2026-12-18",
-    "total": 125.0,
-    "payment_method": "Cash",
+    "date": "2026-12-10",
+    "total": 120.0,
+    "payment_method": "Card",
     "category": "Dairy"
   },
   {
     "id": 102,
-    "date": "2026-12-19",
-    "total": 240.0,
-    "payment_method": "Card",
-    "category": "Pantry"
+    "date": "2026-12-12",
+    "total": 75.0,
+    "payment_method": "Cash",
+    "category": "Bakery"
+  },
+  {
+    "id": 103,
+    "date": "2026-12-14",
+    "total": 155.0,
+    "payment_method": "Cash",
+    "category": "Dairy"
   }
 ]
