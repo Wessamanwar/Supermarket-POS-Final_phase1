@@ -1,0 +1,34 @@
+[
+  {
+    "id": 1,
+    "name": "Milk 1L",
+    "price": 35.0,
+    "stock": 25,
+    "category": "Dairy",
+    "expiry_date": "2027-01-15"
+  },
+  {
+    "id": 2,
+    "name": "White Bread",
+    "price": 15.0,
+    "stock": 40,
+    "category": "Bakery",
+    "expiry_date": "2026-12-28"
+  },
+  {
+    "id": 3,
+    "name": "Basmati Rice 1kg",
+    "price": 75.0,
+    "stock": 8,
+    "category": "Grains",
+    "expiry_date": "2027-08-01"
+  },
+  {
+    "id": 4,
+    "name": "Sunflower Oil 1L",
+    "price": 90.0,
+    "stock": 0,
+    "category": "Pantry",
+    "expiry_date": "2027-06-10"
+  }
+]
