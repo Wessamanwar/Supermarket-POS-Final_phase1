@@ -1,0 +1,16 @@
+[
+  {
+    "id": 101,
+    "date": "2026-12-18",
+    "total": 125.0,
+    "payment_method": "Cash",
+    "category": "Dairy"
+  },
+  {
+    "id": 102,
+    "date": "2026-12-19",
+    "total": 240.0,
+    "payment_method": "Card",
+    "category": "Pantry"
+  }
+]
