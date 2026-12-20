@@ -2,6 +2,14 @@
 
 A Supermarket Point-of-Sale and Inventory Management system built with **Python (Tkinter desktop app & Flask web app)** and **JSON** persistence, developed collaboratively using GitHub Flow and automated CI testing.
 
+## Live Deployment (Mandatory Live Demo)
+The Flask web application is deployed and running live on **PythonAnywhere**:
+- **Live URL:** https://WessamAnwar219.pythonanywhere.com
+- **POS Terminal (Cashier):** https://WessamAnwar219.pythonanywhere.com/pos
+- **Analytics Dashboard (Admin):** https://WessamAnwar219.pythonanywhere.com/dashboard
+- **Demo Credentials:** Admin (`admin` / `123`) | Cashier (`cashier` / `123`)
+- **Free Tier Renewal Note:** Hosted on the free plan; log in at least once a month and click **Run until 1 month from today** in the **Web** tab to keep it active (current expiry shown in dashboard: Wednesday, 20 January 2027).
+
 ## Team Members & Responsibilities
 - **Wessam Anwar (`Wessamanwar`):** Project Lead, Core Data Models (`models.py`), Auth & RBAC, Promo Codes, Checkout Stock Deduction, Unit Testing (`test_pos.py`, `test_web.py`), CI/CD & Documentation.
 - **Zyad El-Kholy (`Zyad1905`):** Inventory Management Module (`inventory.py`), Web Inventory CRUD, Expiry Date Tracking & Low Stock Alerts.
@@ -14,25 +22,3 @@ A Supermarket Point-of-Sale and Inventory Management system built with **Python 
 ### Desktop App (Phase 1)
 ```bash
 python main.py
-```
-
-### Web POS Terminal (Phase 2)
-```bash
-pip install -r requirements.txt
-python app.py
-```
-Then open `[http://127.0.0.1:5000](http://127.0.0.1:5000)` in your browser.
-- **Admin:** `admin` / `123`
-- **Cashier:** `cashier` / `123`
-
-## Testing (CI/CD)
-The project includes a unit and web test suite (`test_pos.py` and `test_web.py`) running automatically on every push and pull request via **GitHub Actions**.
-
-To run all tests locally:
-```bash
-python -m unittest discover -v
-```
-*(Note: The web POS initializes with `SAMPLE_CART` so automated test cases in `test_web.py` pass consistently; use the **Clear** button in the POS terminal to start an empty cart.)*
-
-## Documentation
-- **Agile Milestones & Scrum Notes:** `docs/AGILE_NOTES.md`
